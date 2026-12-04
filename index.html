@@ -967,11 +967,15 @@ const appEl = typeof appScreen !== "undefined" && appScreen
       agreedFare: null,
       driverUsername: null,
       status: "open",
+      pickupCoords: (typeof currentPickupCoords !== "undefined" && currentPickupCoords) ? currentPickupCoords : null,
+      dropoffCoords: (typeof currentDropoffCoords !== "undefined" && currentDropoffCoords) ? currentDropoffCoords : null,
       offers: []
     });
 
     saveRides(rides);
     e.target.reset();
+    currentPickupCoords = null;
+    currentDropoffCoords = null;
     renderRiderRides();
   });
 
@@ -983,11 +987,18 @@ const appEl = typeof appScreen !== "undefined" && appScreen
     const ride = rides.find(function (r) { return r.id === rideId; });
     if (!ride || ride.status !== "open") return;
 
-    ride.offers.push({
+   ride.offers.push({
       id: "offer_" + Date.now(),
       driverUsername: currentUser.username,
       amount: offerAmount,
-      status: "pending"
+      status: "pending",
+      driverId: (currentUser && (currentUser.uid || currentUser.id)) || null,
+      driverName: (currentUser && currentUser.name) || currentUser.username,
+      driverPhone: (currentUser && currentUser.phone) || "",
+      vehicleType: (currentUser && currentUser.vehicleType) || "",
+      carModel: (currentUser && currentUser.carModel) || "",
+      carColor: (currentUser && currentUser.carColor) || "",
+      plateNumber: (currentUser && currentUser.plateNumber) || ""
     });
 
     saveRides(rides);
@@ -1006,7 +1017,33 @@ const appEl = typeof appScreen !== "undefined" && appScreen
     ride.status = "accepted";
     ride.agreedFare = offer.amount;
     ride.driverUsername = offer.driverUsername;
+    const cachedProf =
+    (driverProfilesCache &&
+      (driverProfilesCache[offer.driverId] || driverProfilesCache[offer.driverUsername])) ||
+    {};
+  const currentProf =
+    typeof currentUser !== "undefined" &&
+    currentUser &&
+    currentUser.username === offer.driverUsername
+      ? currentUser
+      : {};
 
+  ride.driverId = offer.driverId || cachedProf.uid || cachedProf.id || currentProf.uid || currentProf.id || ride.driverId || null;
+  ride.driverName = offer.driverName || cachedProf.name || currentProf.name || offer.driverUsername;
+  ride.driverPhone = offer.driverPhone || cachedProf.phone || currentProf.phone || "";
+  ride.vehicleType = offer.vehicleType || cachedProf.vehicleType || currentProf.vehicleType || ride.vehicleType || "";
+  ride.carModel = offer.carModel || cachedProf.carModel || currentProf.carModel || "";
+  ride.carColor = offer.carColor || cachedProf.carColor || currentProf.carColor || "";
+  ride.plateNumber = offer.plateNumber || cachedProf.plateNumber || currentProf.plateNumber || "";
+  ride.driverInfo = {
+    uid: ride.driverId,
+    name: ride.driverName,
+    phone: ride.driverPhone,
+    vehicleType: ride.vehicleType,
+    carModel: ride.carModel,
+    carColor: ride.carColor,
+    plateNumber: ride.plateNumber
+  };
     ride.offers.forEach(function (o) {
       if (o.id !== offerId && o.status === "pending") {
         o.status = "rejected";
@@ -1100,7 +1137,150 @@ const appEl = typeof appScreen !== "undefined" && appScreen
     btn.className = driverOnline ? "btn-small btn-accept" : "btn-small btn-reject";
     renderDriverRides();
   });
+const cachedRideMessages = {};
+const activeChatUnsubs = {};
+const driverProfilesCache = {};
 
+async function ensureDriverProfile(ride) {
+  if (!ride || !ride.driverUsername) return;
+  const key = ride.driverId || ride.driverUsername;
+  if (driverProfilesCache[key]) return;
+
+  if (ride.driverId && typeof window.genieGetUser === "function") {
+    try {
+      const prof = await window.genieGetUser(ride.driverId);
+      if (prof) {
+        driverProfilesCache[key] = prof;
+        if (currentUser && currentUser.role === "rider") renderRiderRides();
+      }
+    } catch (e) {}
+  }
+}
+
+function getDriverInfoBoxHtml(ride) {
+  if (!["accepted", "arrived", "in_progress"].includes(ride.status) || !ride.driverUsername) {
+    return "";
+  }
+  const key = ride.driverId || ride.driverUsername;
+  const prof = driverProfilesCache[key] || ride.driverInfo || {};
+  ensureDriverProfile(ride);
+
+  const driverName = prof.name || ride.driverName || ride.driverUsername;
+  const driverPhone = (prof.phone || ride.driverPhone || "").trim();
+  const carParts = [
+    prof.vehicleType || ride.vehicleType,
+    prof.carModel || ride.carModel,
+    prof.carColor || ride.carColor,
+    prof.plateNumber || ride.plateNumber
+  ].filter(Boolean);
+  const carInfoText = carParts.length ? carParts.join(" • ") : "بيانات المركبة غير مسجلة";
+
+  const callBtnHtml = driverPhone
+    ? '<a href="tel:' + esc(driverPhone) + '" class="btn-small btn-accept" style="text-decoration:none; display:inline-block;">اتصال بالكابتن (' + esc(driverPhone) + ')</a>'
+    : '<span style="font-size:12.5px; color:#666;">رقم الهاتف غير متوفر</span>';
+
+  return (
+    '<div class="driver-info-box" style="margin:10px 0; padding:10px; border-radius:10px; background:#f9fbfd; border:1px solid #d9e2ec;">' +
+      '<div style="font-weight:700; margin-bottom:4px;">الكابتن: ' + esc(driverName) + '</div>' +
+      '<div style="font-size:13px; color:#444; margin-bottom:6px;">العربية: ' + esc(carInfoText) + '</div>' +
+      '<div>' + callBtnHtml + '</div>' +
+    '</div>'
+  );
+}
+
+function syncRideChatSubscriptions(rides) {
+  if (!window.genieChat || !currentUser) return;
+  const activeRides = (rides || []).filter(
+    (r) =>
+      r &&
+      r.id &&
+      ["accepted", "arrived", "in_progress"].includes(r.status) &&
+      (r.riderUsername === currentUser.username || r.driverUsername === currentUser.username)
+  );
+  const activeIds = new Set(activeRides.map((r) => String(r.id)));
+
+  Object.keys(activeChatUnsubs).forEach((id) => {
+    if (!activeIds.has(id)) {
+      if (typeof activeChatUnsubs[id] === "function") activeChatUnsubs[id]();
+      delete activeChatUnsubs[id];
+    }
+  });
+
+  activeRides.forEach((r) => {
+    const rid = String(r.id);
+    if (!activeChatUnsubs[rid]) {
+      activeChatUnsubs[rid] = window.genieChat.subscribeMessages(rid, (msgs) => {
+        cachedRideMessages[rid] = msgs;
+        updateChatListDom(rid);
+      });
+    }
+  });
+}
+
+function updateChatListDom(rideId) {
+  const box = document.getElementById("chat-msgs-" + rideId);
+  if (!box) return;
+  const msgs = cachedRideMessages[rideId] || [];
+  if (!msgs.length) {
+    box.innerHTML = '<div style="font-size:12px; color:#777;">ابدئي المحادثة مع الكابتن/الراكب...</div>';
+    return;
+  }
+  box.innerHTML = msgs
+    .map((m) => {
+      const mine = currentUser && m.senderUsername === currentUser.username;
+      return (
+        '<div style="margin:4px 0; padding:6px 9px; border-radius:8px; max-width:85%; ' +
+        (mine ? "background:#e6f2ff; margin-right:auto;" : "background:#f1f3f5; margin-left:auto;") +
+        ' font-size:13px;">' +
+          '<div style="font-size:11px; color:#555; font-weight:700;">' + esc(m.senderName || m.senderUsername || "") + '</div>' +
+          '<div>' + esc(m.text || "") + '</div>' +
+        '</div>'
+      );
+    })
+    .join("");
+  box.scrollTop = box.scrollHeight;
+}
+
+function getRideChatHtml(ride) {
+  if (!["accepted", "arrived", "in_progress"].includes(ride.status) || !ride.driverUsername) {
+    return "";
+  }
+  const safeId = esc(ride.id);
+  const inputId = "chat_input_" + safeId;
+  return (
+    '<div class="ride-chat-box" style="margin:10px 0; padding:10px; border-radius:10px; background:#fff; border:1px solid #e1e6eb;">' +
+      '<div style="font-weight:700; font-size:13.5px; margin-bottom:6px;">الشات المباشر:</div>' +
+      '<div id="chat-msgs-' + safeId + '" style="max-height:150px; overflow-y:auto; padding:6px; border:1px solid #eee; border-radius:8px; margin-bottom:8px;"></div>' +
+      '<div style="display:flex; gap:6px;">' +
+        '<input type="text" id="' + inputId + '" placeholder="اكتبي رسالتك..." style="flex:1; padding:7px 10px; border:1px solid #ccc; border-radius:8px;" />' +
+        '<button type="button" class="btn-small btn-accept" onclick="window.sendRideChat(\'' + safeId + '\')">إرسال</button>' +
+      '</div>' +
+    '</div>'
+  );
+}
+
+window.sendRideChat = function (rideId) {
+  const input = document.getElementById("chat_input_" + rideId);
+  if (!input || !currentUser) return;
+  const text = input.value.trim();
+  if (!text) return;
+
+  const msgObj = {
+    senderUsername: currentUser.username,
+    senderName: currentUser.name || currentUser.username,
+    role: currentUser.role,
+    text,
+    createdAtMs: Date.now()
+  };
+
+  cachedRideMessages[rideId] = [...(cachedRideMessages[rideId] || []), msgObj];
+  updateChatListDom(rideId);
+  input.value = "";
+
+  if (window.genieChat && typeof window.genieChat.sendMessage === "function") {
+    window.genieChat.sendMessage(rideId, msgObj).catch(console.error);
+  }
+};
   function renderRiderRides() {
     const container = document.getElementById("riderRidesList");
     const myRides = getRides().filter(function (r) { return r.riderUsername === currentUser.username; });
@@ -1116,7 +1296,12 @@ const appEl = typeof appScreen !== "undefined" && appScreen
       ride.status === "accepted" && ride.driverUsername && ride.agreedFare
         ? baseLabel + " مع الكابتن " + ride.driverUsername + " (" + ride.agreedFare + " جنيه)"
         : baseLabel;
-
+    const trackingHtml = ["accepted", "arrived"].includes(ride.status)
+    ? '<div class="driver-tracking-box" style="margin:10px 0; padding:10px; border-radius:10px; background:#f4f7fb; border:1px solid #dce5f2;">' +
+        '<div style="font-weight:700; margin-bottom:6px;">' + esc(getDriverEtaInfo(ride)) + '</div>' +
+        '<div id="tracking-map-' + safeRideId + '" style="height:210px; width:100%; border-radius:10px;"></div>' +
+      '</div>'
+    : '';
     const safeRideId = esc(ride.id);
     const offersHtml =
       ride.offers.length === 0
@@ -1143,6 +1328,7 @@ const appEl = typeof appScreen !== "undefined" && appScreen
               '</div>'
             );
           }).join("");
+         
 
     const canRiderCancel = ["open", "accepted", "arrived"].includes(ride.status);
     const cancelBtnHtml = canRiderCancel
@@ -1159,6 +1345,9 @@ const appEl = typeof appScreen !== "undefined" && appScreen
         '</div>' +
         '<div style="font-size:13.5px; color:#444;">السعر المقترح منك: <strong>' + esc(ride.proposedFare) + ' جنيه</strong></div>' +
         cancelBtnHtml +
+        trackingHtml +
+        getDriverInfoBoxHtml(ride) +
+      getRideChatHtml(ride) +
         '<div class="offers-box">' +
           '<h3>العروض:</h3>' +
           offersHtml +
@@ -1166,10 +1355,14 @@ const appEl = typeof appScreen !== "undefined" && appScreen
       '</div>'
     );
   }).join("");
- }
+  renderRiderTrackingMaps(myRides);
+  myRides.forEach((r) => updateChatListDom(r.id));
+  syncRideChatSubscriptions(myRides);
+}
  function renderDriverRides() {
   const container = document.getElementById("driverRidesList");
   const allRides = getRides();
+  if (typeof startDriverLiveLocation === "function") startDriverLiveLocation();
   const relevantRides = allRides.filter(function (r) {
     return (
       r.status === "open" ||
@@ -1210,9 +1403,12 @@ const appEl = typeof appScreen !== "undefined" && appScreen
         '</div>' +
         offerControlsHtml +
         getDriverTripActions(ride) +
+        getRideChatHtml(ride) +
       '</div>'
     );
   }).join("");
+  relevantRides.forEach((r) => updateChatListDom(r.id));
+syncRideChatSubscriptions(relevantRides);
 }
   const ORDERS_KEY = "genie_orders_v1";
 
@@ -1233,9 +1429,15 @@ function getRides() {
 function saveRides(rides) {
   cachedRides = rides;
   localStorage.setItem(RIDES_KEY, JSON.stringify(rides));
-  if (window.genieCloud && Array.isArray(rides) && rides[0]) {
-    window.genieCloud.upsertRide(rides[0]).catch(console.error);
-  }
+ if (window.genieCloud && typeof window.genieCloud.upsertRide === "function" && Array.isArray(rides)) {
+  rides.forEach((ride) => {
+    if (ride) {
+      Promise.resolve(window.genieCloud.upsertRide(ride)).catch((err) => {
+        console.error("Failed to sync ride:", ride.id, err);
+      });
+    }
+  });
+}
 }
 
 function getOrders() {
@@ -1246,8 +1448,14 @@ function getOrders() {
 function saveOrders(orders) {
   cachedOrders = orders;
   localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
-  if (window.genieCloud && Array.isArray(orders) && orders[0]) {
-    window.genieCloud.upsertOrder(orders[0]).catch(console.error);
+  if (window.genieCloud && typeof window.genieCloud.upsertOrder === "function" && Array.isArray(orders)) {
+    orders.forEach((order) => {
+      if (order) {
+        Promise.resolve(window.genieCloud.upsertOrder(order)).catch((err) => {
+          console.error("Failed to sync order:", order.id, err);
+        });
+      }
+    });
   }
 }
 
@@ -1777,7 +1985,8 @@ function initRideMap() {
         dropoffMarker = L.marker(e.latlng).addTo(map).bindPopup("نقطة الوصول").openPopup();
       }
     }
-
+    const pt = { lat: e.latlng.lat, lng: e.latlng.lng };
+      if (mapPickMode === "pickup") currentPickupCoords = pt; else currentDropoffCoords = pt;
     updateRouteLine();
 
     if (targetInput) targetInput.value = coordText;
@@ -1803,6 +2012,130 @@ function initRideMap() {
     }
   }, 150);
 }
+const riderTrackingMaps = {};
+let driverWatchId = null;
+let lastDriverSyncAt = 0;
+let currentPickupCoords = null, currentDropoffCoords = null;
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = (v) => (v * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function getDriverEtaInfo(ride) {
+  if (ride.status === "arrived") {
+    return "الكابتن وصل إلى نقطة الانطلاق.";
+  }
+  const loc = ride.driverLocation;
+  const pickup = ride.pickupCoords;
+  if (!loc || typeof loc.lat !== "number" || typeof loc.lng !== "number") {
+    return "بانتظار تحديث موقع الكابتن لحظيًا...";
+  }
+  if (!pickup || typeof pickup.lat !== "number" || typeof pickup.lng !== "number") {
+    return `موقع الكابتن محدّث (${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)})`;
+  }
+  const distKm = haversineKm(loc.lat, loc.lng, pickup.lat, pickup.lng);
+  const etaMin = Math.max(1, Math.round((distKm / 25) * 60));
+  if (distKm < 0.15) {
+    return "الكابتن قريب جدًا منك (أقل من دقيقة)";
+  }
+  return `الكابتن على بُعد ${distKm.toFixed(1)} كم • هيوصلك خلال ~${etaMin} دقيقة`;
+}
+
+function startDriverLiveLocation() {
+  if (!currentUser || currentUser.role !== "driver" || !navigator.geolocation) return;
+  if (driverWatchId !== null) return;
+
+  driverWatchId = navigator.geolocation.watchPosition(
+    function (pos) {
+      const now = Date.now();
+      if (now - lastDriverSyncAt < 4000) return;
+
+      const rides = getRides();
+      let changed = false;
+      rides.forEach(function (r) {
+        if (
+          r &&
+          r.driverUsername === currentUser.username &&
+          ["accepted", "arrived", "in_progress"].includes(r.status)
+        ) {
+          r.driverLocation = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            updatedAt: now
+          };
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        lastDriverSyncAt = now;
+        saveRides(rides);
+      }
+    },
+    function () {},
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+  );
+}
+
+function renderRiderTrackingMaps(myRides) {
+  if (typeof L === "undefined") return;
+
+  Object.keys(riderTrackingMaps).forEach(function (rideId) {
+    const stillActive = myRides.some(
+      (r) => r.id === rideId && ["accepted", "arrived", "in_progress"].includes(r.status)
+    );
+    if (!stillActive) {
+      riderTrackingMaps[rideId].remove();
+      delete riderTrackingMaps[rideId];
+    }
+  });
+
+  myRides.forEach(function (ride) {
+    if (!["accepted", "arrived", "in_progress"].includes(ride.status)) return;
+    const containerId = "tracking-map-" + ride.id;
+    const el = document.getElementById(containerId);
+    if (!el) return;
+
+    if (riderTrackingMaps[ride.id]) {
+      riderTrackingMaps[ride.id].remove();
+      delete riderTrackingMaps[ride.id];
+    }
+
+    const pickup = ride.pickupCoords || { lat: 26.5569, lng: 31.6948 };
+    const driver = ride.driverLocation || pickup;
+
+    const tMap = L.map(containerId).setView([driver.lat, driver.lng], 14);
+    L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      { attribution: "Tiles &copy; Esri" }
+    ).addTo(tMap);
+
+    L.marker([pickup.lat, pickup.lng]).addTo(tMap).bindPopup("نقطة الانطلاق");
+    if (ride.driverLocation) {
+      L.marker([driver.lat, driver.lng])
+        .addTo(tMap)
+        .bindPopup("الكابتن: " + (ride.driverUsername || ""))
+        .openPopup();
+      const bounds = L.latLngBounds([
+        [pickup.lat, pickup.lng],
+        [driver.lat, driver.lng]
+      ]);
+      tMap.fitBounds(bounds, { padding: [30, 30] });
+    }
+
+    riderTrackingMaps[ride.id] = tMap;
+    setTimeout(function () {
+      tMap.invalidateSize();
+    }, 150);
+  });
+}
 
 window.setMapPickMode = function (mode) {
   mapPickMode = mode;
@@ -1819,6 +2152,7 @@ window.setMapPickMode = function (mode) {
       renderDriverRides();
     }
     renderOrders();
+    if (typeof startDriverLiveLocation === "function") startDriverLiveLocation();
    if (currentServiceKey) {
     selectServiceHub(currentServiceKey);
   } else {
@@ -1841,18 +2175,34 @@ window.onFirebaseAuthSuccess = function (userData) {
     return;
   }
 
-  window.genieCloud.subscribeRides((cloudRides) => {
-    cachedRides = cloudRides;
-    localStorage.setItem(RIDES_KEY, JSON.stringify(cloudRides));
+window.genieCloud.subscribeRides((cloudRides) => {
+    const incoming = Array.isArray(cloudRides) ? cloudRides : [];
+    const localList = Array.isArray(cachedRides) ? cachedRides : [];
+    const merged = [...incoming];
+    for (const r of localList) {
+      if (r && r.id && !merged.some((item) => item && item.id === r.id)) {
+        merged.unshift(r);
+      }
+    }
+    cachedRides = merged;
+    localStorage.setItem(RIDES_KEY, JSON.stringify(merged));
     if (currentUser) {
       if (currentUser.role === "rider") renderRiderRides();
       else renderDriverRides();
     }
   });
-
+//edit window.geniecloud
   window.genieCloud.subscribeOrders((cloudOrders) => {
-    cachedOrders = cloudOrders;
-    localStorage.setItem(ORDERS_KEY, JSON.stringify(cloudOrders));
+    const incoming = Array.isArray(cloudOrders) ? cloudOrders : [];
+    const localList = Array.isArray(cachedOrders) ? cachedOrders : [];
+    const merged = [...incoming];
+    for (const o of localList) {
+      if (o && o.id && !merged.some((item) => item && item.id === o.id)) {
+        merged.unshift(o);
+      }
+    }
+    cachedOrders = merged;
+    localStorage.setItem(ORDERS_KEY, JSON.stringify(merged));
     if (currentUser && typeof renderOrders === "function") {
       renderOrders();
     }
@@ -2027,6 +2377,30 @@ window.genieRegister = async function ({ username, name, phone, email, password,
   },
   async patchOrder(orderId, patch) {
     await updateDoc(doc(db, "orders", orderId), patch);
+  }
+  };
+  window.genieChat = {
+  subscribeMessages(rideId, callback) {
+    if (!rideId) return () => {};
+    const q = query(collection(db, "rides", String(rideId), "messages"));
+    return onSnapshot(q, (snap) => {
+      const msgs = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+      callback(msgs);
+    });
+  },
+  async sendMessage(rideId, msgObj) {
+    if (!rideId || !msgObj) return;
+    const msgId =
+      msgObj.id ||
+      "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+    const payload = {
+      ...msgObj,
+      id: msgId,
+      createdAtMs: msgObj.createdAtMs || Date.now()
+    };
+    await setDoc(doc(db, "rides", String(rideId), "messages", msgId), payload);
   }
 };
 </script>
