@@ -1161,8 +1161,8 @@ const appEl = typeof appScreen !== "undefined" && appScreen
         o.status = "rejected";
       }
     });
-
     saveRides(rides);
+    if (typeof syncSingleRideToCloud === "function") syncSingleRideToCloud(ride);
     renderRiderRides();
   };
 
@@ -1177,6 +1177,7 @@ const appEl = typeof appScreen !== "undefined" && appScreen
 
     offer.status = "rejected";
     saveRides(rides);
+    if (typeof syncSingleRideToCloud === "function") syncSingleRideToCloud(ride);
     renderRiderRides();
   };
 
@@ -1196,6 +1197,7 @@ const appEl = typeof appScreen !== "undefined" && appScreen
 
     ride.status = nextStatus;
     saveRides(rides);
+    if (typeof syncSingleRideToCloud === "function") syncSingleRideToCloud(ride);
     renderDriverRides();
   };
 
@@ -1212,7 +1214,7 @@ const appEl = typeof appScreen !== "undefined" && appScreen
     ride.cancelledBy = currentUser.role;
     ride.status = "cancelled";
     saveRides(rides);
-
+    if (typeof syncSingleRideToCloud === "function") syncSingleRideToCloud(ride);
     if (currentUser.role === "rider") {
       renderRiderRides();
     } else {
@@ -2688,6 +2690,7 @@ window.genieCloud.subscribeRides((cloudRides) => {
     localStorage.setItem(RIDES_KEY, JSON.stringify(merged));
     if (currentUser) {
       if (currentUser.role === "rider") renderRiderRides();
+      if (typeof renderRiderTrackingMaps === "function") renderRiderTrackingMaps(merged);
       else renderDriverRides();
     }
   });
