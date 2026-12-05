@@ -464,7 +464,7 @@
 
 </head>
 <body>
-<div id="genieVersion" style="position:fixed;bottom:4px;left:6px;font:10px system-ui;color:#888;z-index:5;pointer-events:none;direction:ltr;">GENIE v5 - delivery+offers</div>
+<div id="genieVersion" style="position:fixed;bottom:4px;left:6px;font:10px system-ui;color:#888;z-index:5;pointer-events:none;direction:ltr;">GENIE v6 - uid+session-check</div>
 
   <!-- شاشة الدخول وإنشاء الحساب -->
   <div id="authScreen" class="auth-screen">
@@ -1087,7 +1087,7 @@ const appEl = typeof appScreen !== "undefined" && appScreen
     const rides = getRides();
     const ride = rides.find(function (r) { return r.id === rideId; });
     if (!ride || ride.status !== "open") return;
-    if (ride.offers.some(function (o) { return o.driverUsername === currentUser.username; })) {
+    if (ride.offers.some(function (o) { return isMineAsDriver(o); })) {
       toast("بعتّ عرض على الرحلة دي بالفعل.");
       return;
     }
@@ -1120,6 +1120,7 @@ const appEl = typeof appScreen !== "undefined" && appScreen
     const rides = getRides();
     const ride = rides.find(function (r) { return r.id === rideId; });
     if (!ride) return;
+    if (!isMineAsRider(ride)) { toast("الرحلة دي تابعة لحساب تاني. سجلي خروج وادخلي بحسابك."); return; }
 
     const offer = ride.offers.find(function (o) { return o.id === offerId; });
     if (!offer) return;
@@ -1169,6 +1170,7 @@ const appEl = typeof appScreen !== "undefined" && appScreen
     const rides = getRides();
     const ride = rides.find(function (r) { return r.id === rideId; });
     if (!ride) return;
+    if (!isMineAsRider(ride)) { toast("الرحلة دي تابعة لحساب تاني. سجلي خروج وادخلي بحسابك."); return; }
 
     const offer = ride.offers.find(function (o) { return o.id === offerId; });
     if (!offer) return;
@@ -1187,7 +1189,7 @@ const appEl = typeof appScreen !== "undefined" && appScreen
 
     const rides = getRides();
     const ride = rides.find(function (r) { return r.id === rideId; });
-    if (!ride || ride.driverUsername !== currentUser.username) return;
+    if (!ride || !isMineAsDriver(ride)) return;
 
     const validTransitions = allowedNext[ride.status] || [];
     if (!validTransitions.includes(nextStatus)) return;
@@ -1309,7 +1311,7 @@ function syncRideChatSubscriptions(rides) {
       r &&
       r.id &&
       ["accepted", "arrived", "in_progress"].includes(r.status) &&
-      (r.riderUsername === currentUser.username || r.driverUsername === currentUser.username)
+      (isMineAsRider(r) || isMineAsDriver(r))
   );
   const activeIds = new Set(activeRides.map((r) => String(r.id)));
 
@@ -1399,7 +1401,7 @@ if (typeof chatDrafts !== "undefined" && chatDrafts[rideId]) {
 };
   function renderRiderRides() {
     const container = document.getElementById("riderRidesList");
-    const myRides = getRides().filter(function (r) { return r.riderUsername === currentUser.username; });
+    const myRides = getRides().filter(function (r) { return isMineAsRider(r); });
 
     if (myRides.length === 0) {
       container.innerHTML = '<p class="subtitle">مفيش رحلات لسه. اطلب أول رحلة من الفورم اللي جنبك.</p>';
@@ -1505,11 +1507,11 @@ function restoreChatDrafts() {
   let relevantRides = allRides.filter(function (r) {
     return (
       r.status === "open" ||
-      r.driverUsername === currentUser.username
+      isMineAsDriver(r)
     );
   });
   const activeDriverRide = allRides.find(function (r) {
-    return r && r.driverUsername === currentUser.username && r.driverLocation &&
+    return r && isMineAsDriver(r) && r.driverLocation &&
       typeof r.driverLocation.lat === "number" && typeof r.driverLocation.lng === "number";
   });
   const driverOrigin = window.lastDriverPos || (activeDriverRide ? activeDriverRide.driverLocation : { lat: 26.5569, lng: 31.6948 });
@@ -1535,8 +1537,8 @@ function restoreChatDrafts() {
 
   // [GENIE+] الأقرب الأول، والأبعد بعده، والكابتن بيختار
   relevantRides.sort(function (a, b) {
-    const aMine = a.driverUsername === currentUser.username ? 0 : 1;
-    const bMine = b.driverUsername === currentUser.username ? 0 : 1;
+    const aMine = isMineAsDriver(a) ? 0 : 1;
+    const bMine = isMineAsDriver(b) ? 0 : 1;
     if (aMine !== bMine) return aMine - bMine;
     return rideDistances[a.id] - rideDistances[b.id];
   });
@@ -1550,7 +1552,7 @@ function restoreChatDrafts() {
     const safeRideId = esc(ride.id);
     const inputId = "offer_input_" + safeRideId;
     const statusText = RIDE_STATUS_LABELS[ride.status] || ride.status;
-    const myOffer = (ride.offers || []).find(function (o) { return o.driverUsername === currentUser.username; });
+    const myOffer = (ride.offers || []).find(function (o) { return isMineAsDriver(o); });
     const fareNum = Number(ride.proposedFare) || 0;
     const offerControlsHtml =
       ride.status === "open"
@@ -1695,8 +1697,8 @@ function notifyChanges(oldList, newList) {
     const o = old[r.id];
     if (currentUser.role === "driver") {
       if (!o && r.status === "open") notifyUser("طلب رحلة جديد", r.pickup + " ← " + r.dropoff);
-      else if (o && r.driverUsername === currentUser.username && o.status !== r.status) notifyUser("تحديث الرحلة", RIDE_STATUS_LABELS[r.status] || r.status);
-    } else if (r.riderUsername === currentUser.username && o) {
+      else if (o && isMineAsDriver(r) && o.status !== r.status) notifyUser("تحديث الرحلة", RIDE_STATUS_LABELS[r.status] || r.status);
+    } else if (isMineAsRider(r) && o) {
       if ((r.offers || []).length > (o.offers || []).length) notifyUser("عرض جديد على رحلتك", "وصلك عرض سعر جديد");
       else if (o.status !== r.status) notifyUser("تحديث الرحلة", RIDE_STATUS_LABELS[r.status] || r.status);
     }
@@ -1768,7 +1770,7 @@ function updateDriverMap(rides) {
   driverRideMarkers = [];
   (rides || []).forEach(function (r) {
     if (!r || !r.pickupCoords || typeof r.pickupCoords.lat !== "number") return;
-    if (r.status !== "open" && r.driverUsername !== currentUser.username) return;
+    if (r.status !== "open" && !isMineAsDriver(r)) return;
     const m = L.marker([r.pickupCoords.lat, r.pickupCoords.lng]).addTo(driverMapObj)
       .bindPopup(esc(r.pickup) + " ← " + esc(r.dropoff) + "<br>السعر: " + esc(r.agreedFare || r.proposedFare) + " جنيه");
     driverRideMarkers.push(m);
@@ -1777,7 +1779,7 @@ function updateDriverMap(rides) {
 }
 
 function riderInfoHtml(ride) {
-  if (!["accepted", "arrived", "in_progress"].includes(ride.status) || !currentUser || ride.driverUsername !== currentUser.username) return "";
+  if (!["accepted", "arrived", "in_progress"].includes(ride.status) || !currentUser || !isMineAsDriver(ride)) return "";
   const phone = (ride.riderPhone || "").trim();
   const nav = ride.pickupCoords && typeof ride.pickupCoords.lat === "number"
     ? '<div style="margin-top:6px;"><a class="btn-small btn-outline" style="text-decoration:none;display:inline-block;" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + Number(ride.pickupCoords.lat) + ',' + Number(ride.pickupCoords.lng) + '">افتح مكان الراكب في الخرائط</a></div>' : "";
@@ -1858,6 +1860,17 @@ function renderDeliveryOrders() {
       (open ? '<div class="offer-actions" style="margin-top:8px;"><button type="button" class="btn-small btn-accept" onclick="updateOrderStatus(\'' + esc(o.id) + '\', \'delivered\')">تم التوصيل</button><button type="button" class="btn-small btn-reject" onclick="updateOrderStatus(\'' + esc(o.id) + '\', \'cancelled\')">إلغاء</button></div>' : "") + '</div>';
   }).join("") : '<p class="subtitle">لسه ماستلمتيش طلبات.</p>';
   box.innerHTML = '<h3>طلبات جديدة</h3>' + freshHtml + '<h3 style="margin-top:16px;">طلباتي</h3>' + mineHtml;
+}
+// ===== نهاية =====
+
+// ===== [GENIE+] الملكية بالـ uid (مش بالاسم) =====
+function isMineAsRider(r) {
+  if (!r || !currentUser) return false;
+  return r.riderId ? r.riderId === myUid() : r.riderUsername === currentUser.username;
+}
+function isMineAsDriver(r) {
+  if (!r || !currentUser) return false;
+  return r.driverId ? r.driverId === myUid() : r.driverUsername === currentUser.username;
 }
 // ===== نهاية =====
 
@@ -2517,7 +2530,7 @@ function startDriverLiveLocation() {
       rides.forEach(function (r) {
         if (
           r &&
-          r.driverUsername === currentUser.username &&
+          isMineAsDriver(r) &&
           ["accepted", "arrived", "in_progress"].includes(r.status)
         ) {
           r.driverLocation = {
@@ -2735,6 +2748,21 @@ window.genieCloud.subscribeRides((cloudRides) => {
   const db = getFirestore(app);
   const auth = getAuth(app);
   window.genieAuthUid = function () { return auth.currentUser ? auth.currentUser.uid : null; };
+  // [GENIE+] لو اتسجل دخول بحساب تاني في نفس المتصفح: نوقف الصفحة برسالة واضحة
+  setInterval(function () {
+    if (window.__sessionConflict || !window.__expectedUid || !auth.currentUser) return;
+    if (auth.currentUser.uid === window.__expectedUid) return;
+    window.__sessionConflict = true;
+    const o = document.createElement("div");
+    o.id = "genieConflict";
+    o.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(20,10,40,.92);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;direction:rtl;font:16px/1.9 system-ui;";
+    o.innerHTML = '<div style="max-width:420px"><h2 style="color:#ffeb00;margin:0 0 10px">اتسجّل دخول بحساب تاني في نفس المتصفح</h2>' +
+      '<p>Firebase بيحفظ حساب واحد بس لكل متصفح، فالصفحة دي بقت بتشتغل بحساب غير اللي ظاهر عليها، وعشان كده العروض والرحلات بتترفض.</p>' +
+      '<p>لتجربة راكب وكابتن ومندوب مع بعض: استخدمي <b>متصفح لكل حساب</b> (مثلًا Chrome وFirefox) أو جهاز لكل حساب، ومتسجليش دخول بحسابين في نفس المتصفح.</p>' +
+      '<button id="genieConflictBtn" style="margin-top:8px;padding:10px 22px;border:0;border-radius:10px;background:#ffeb00;color:#2b124c;font-weight:700;font-size:15px;cursor:pointer">إعادة تحميل الصفحة</button></div>';
+    document.body.appendChild(o);
+    document.getElementById("genieConflictBtn").onclick = function () { location.reload(); };
+  }, 1500);
   // Register account in Firestore
 window.genieRegister = async function ({ username, name, phone, email, password, role = "user", nationalId = "", vehicleType = "", carModel = "", carColor = "" }) {
   try {
