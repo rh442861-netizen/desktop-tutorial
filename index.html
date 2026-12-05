@@ -2690,8 +2690,8 @@ window.genieCloud.subscribeRides((cloudRides) => {
     localStorage.setItem(RIDES_KEY, JSON.stringify(merged));
     if (currentUser) {
       if (currentUser.role === "rider") renderRiderRides();
-      if (typeof renderRiderTrackingMaps === "function") renderRiderTrackingMaps(merged);
-      else renderDriverRides();
+      else if (currentUser.role === "driver") renderDriverRides();
+      if (typeof renderRiderTrackingMaps === "function" && currentUser.role === "rider") renderRiderTrackingMaps(merged);
     }
   });
 
@@ -2722,7 +2722,8 @@ window.genieCloud.subscribeRides((cloudRides) => {
   import {
   getAuth,
   createUserWithEmailAndPassword,
-  signInWithEmailAndPassword
+  signInWithEmailAndPassword,
+  onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
  import {
   getFirestore,
@@ -2750,6 +2751,15 @@ window.genieCloud.subscribeRides((cloudRides) => {
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
   const auth = getAuth(app);
+  // [GENIE+] نبدأ الاشتراك في Firestore بعد ما الدخول يجهز بس (عشان مفيش permission-denied)
+  function genieWhenSignedIn(start) {
+    let unsub = null;
+    const off = onAuthStateChanged(auth, function (u) {
+      if (unsub) { try { unsub(); } catch (e) {} unsub = null; }
+      if (u) unsub = start();
+    });
+    return function () { off(); if (unsub) { try { unsub(); } catch (e) {} } };
+  }
   window.genieAuthUid = function () { return auth.currentUser ? auth.currentUser.uid : null; };
   // [GENIE+] لو اتسجل دخول بحساب تاني في نفس المتصفح: نوقف الصفحة برسالة واضحة
   setInterval(function () {
@@ -2893,6 +2903,7 @@ window.showFirestoreNotice = function (message) {
 
   window.genieCloud = {
   subscribeRides(callback) {
+    return genieWhenSignedIn(function () {
     const q = query(collection(db, "rides"), orderBy("createdAtMs", "desc"));
     return onSnapshot(
       q,
@@ -2912,6 +2923,7 @@ window.showFirestoreNotice = function (message) {
         );
       }
     );
+    });
   },
 
   async upsertRide(ride) {
@@ -2937,6 +2949,7 @@ window.showFirestoreNotice = function (message) {
     await updateDoc(doc(db, "rides", rideId), patch);
   },
   subscribeOrders(callback) {
+    return genieWhenSignedIn(function () {
     const q = query(collection(db, "orders"), orderBy("createdAtMs", "desc"));
    return onSnapshot(
       q,
@@ -2950,6 +2963,7 @@ window.showFirestoreNotice = function (message) {
         );
       }
     );
+    });
   },
   async upsertOrder(order) {
     const orderId = order.id || ("order_" + Date.now());
