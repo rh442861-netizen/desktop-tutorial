@@ -464,6 +464,7 @@
 
 </head>
 <body>
+<div id="genieVersion" style="position:fixed;bottom:4px;left:6px;font:10px system-ui;color:#888;z-index:5;pointer-events:none;direction:ltr;">GENIE v5 - delivery+offers</div>
 
   <!-- شاشة الدخول وإنشاء الحساب -->
   <div id="authScreen" class="auth-screen">
@@ -513,6 +514,7 @@
       <select id="regRole">
         <option value="rider">راكب (يطلب رحلة ويعرض سعر)</option>
         <option value="driver">كابتن (يستقبل طلبات ويعرض سعر)</option>
+        <option value="delivery">مندوب توصيل (يستقبل طلبات الدليفري)</option>
       </select>
     </div>
 <div id="driverExtraFields" class="form-group" style="display: none;">
@@ -718,6 +720,14 @@
   </div>
 </div>
     <!-- واجهة الكابتن -->
+    <div id="deliveryDashboard" class="hidden">
+      <div class="card">
+        <h2>طلبات الدليفري</h2>
+        <p class="subtitle">استلمي الطلب الجديد وهيظهر للعميل اسمك ورقمك.</p>
+        <div id="deliveryOrdersList"></div>
+      </div>
+    </div>
+
     <div id="driverDashboard" class="hidden">
       <div class="card">
         <div class="ride-header" style="margin-bottom: 0;">
@@ -978,6 +988,7 @@ window.selectVehicleType = function (type) {
   function enterApp(user) {
     if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
     currentUser = user;
+    window.__expectedUid = user.uid || user.id || null; // [GENIE+] لكشف تضارب الحسابات في نفس المتصفح
   const authEl =
     typeof authScreen !== "undefined" && authScreen
       ? authScreen
@@ -991,7 +1002,17 @@ window.selectVehicleType = function (type) {
     document.getElementById("currentUserLabel").textContent = user.username;
     const badge = document.getElementById("currentRoleBadge");
 
-    if (user.role === "rider") {
+    const deliveryDash = document.getElementById("deliveryDashboard");
+    if (deliveryDash) deliveryDash.classList.toggle("hidden", user.role !== "delivery");
+    if (user.role === "delivery") {
+      badge.textContent = "مندوب توصيل";
+      ["servicesHub", "ordersSection"].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.add("hidden");
+      });
+      riderDashboard.classList.add("hidden");
+      driverDashboard.classList.add("hidden");
+    } else if (user.role === "rider") {
       badge.textContent = "راكب";
       riderDashboard.classList.remove("hidden");
       driverDashboard.classList.add("hidden");
@@ -1024,7 +1045,7 @@ const appEl = typeof appScreen !== "undefined" && appScreen
     if (currentRouteInfo && currentRouteInfo.suggested) {
       const rr = fareRange(currentRouteInfo.suggested);
       if (proposedFare < rr.min || proposedFare > rr.max) {
-        alert("السعر لازم يكون بين " + rr.min + " و " + rr.max + " جنيه للمسافة دي (المقترح " + currentRouteInfo.suggested + ").");
+        toast("السعر لازم يكون بين " + rr.min + " و " + rr.max + " جنيه للمسافة دي (المقترح " + currentRouteInfo.suggested + ").");
         return;
       }
     }
@@ -1033,6 +1054,7 @@ const appEl = typeof appScreen !== "undefined" && appScreen
     rides.unshift({
       id: "ride_" + Date.now(),
       riderUsername: currentUser.username,
+      riderId: (window.genieAuthUid && window.genieAuthUid()) || currentUser.uid || currentUser.id || null,
       pickup: pickup,
       dropoff: dropoff,
       proposedFare: proposedFare,
@@ -1066,13 +1088,13 @@ const appEl = typeof appScreen !== "undefined" && appScreen
     const ride = rides.find(function (r) { return r.id === rideId; });
     if (!ride || ride.status !== "open") return;
     if (ride.offers.some(function (o) { return o.driverUsername === currentUser.username; })) {
-      alert("بعتّ عرض على الرحلة دي بالفعل.");
+      toast("بعتّ عرض على الرحلة دي بالفعل.");
       return;
     }
     if (ride.suggestedFare) {
       const rr = fareRange(ride.suggestedFare);
       if (offerAmount < rr.min || offerAmount > rr.max) {
-        alert("العرض لازم يكون بين " + rr.min + " و " + rr.max + " جنيه.");
+        toast("العرض لازم يكون بين " + rr.min + " و " + rr.max + " جنيه.");
         return;
       }
     }
@@ -1082,7 +1104,7 @@ const appEl = typeof appScreen !== "undefined" && appScreen
       driverUsername: currentUser.username,
       amount: offerAmount,
       status: "pending",
-      driverId: (currentUser && (currentUser.uid || currentUser.id)) || null,
+      driverId: (window.genieAuthUid && window.genieAuthUid()) || (currentUser && (currentUser.uid || currentUser.id)) || null,
       driverName: (currentUser && currentUser.name) || currentUser.username,
       driverPhone: (currentUser && currentUser.phone) || "",
       vehicleType: (currentUser && currentUser.vehicleType) || "",
@@ -1528,15 +1550,17 @@ function restoreChatDrafts() {
     const safeRideId = esc(ride.id);
     const inputId = "offer_input_" + safeRideId;
     const statusText = RIDE_STATUS_LABELS[ride.status] || ride.status;
+    const myOffer = (ride.offers || []).find(function (o) { return o.driverUsername === currentUser.username; });
+    const fareNum = Number(ride.proposedFare) || 0;
     const offerControlsHtml =
       ride.status === "open"
-        ? (
-          '<div class="counter-form">' +
-            '<button type="button" class="btn-small btn-accept" onclick="submitDriverOffer(\'' + safeRideId + '\')">قبول السعر</button>' +
-            '<input type="number" id="' + inputId + '" min="1" placeholder="اقترح سعر آخر..." />' +
-            '<button type="button" class="btn-small btn-outline" onclick="submitDriverOffer(\'' + safeRideId + '\')">إرسال عرض</button>' +
-          '</div>'
-        )
+        ? (myOffer
+          ? '<p class="subtitle" style="margin:8px 0 0;">تم إرسال عرضك (' + esc(myOffer.amount) + ' جنيه) — بانتظار رد الراكب.</p>'
+          : '<div class="counter-form">' +
+              '<button type="button" class="btn-small btn-accept" onclick="submitDriverOffer(\'' + safeRideId + '\', ' + fareNum + ')">قبول السعر (' + fareNum + ' ج)</button>' +
+              '<input type="number" id="' + inputId + '" min="1" placeholder="اقترح سعر آخر..." />' +
+              '<button type="button" class="btn-small btn-outline" onclick="submitDriverOffer(\'' + safeRideId + '\', document.getElementById(\'' + inputId + '\').value)">إرسال عرض</button>' +
+            '</div>')
         : "";
       const distVal = rideDistances[ride.id];
     const distBadgeHtml = Number.isFinite(distVal)
@@ -1551,7 +1575,6 @@ function restoreChatDrafts() {
           '<span class="status-tag">' + esc(statusText) + '</span>' +
         '</div>' +
         '<div style="font-size:13px; color:#555;">' +
-          'الراكب: ' + esc(ride.riderUsername) + ' | السعر: <strong>' + esc(fareValue) + ' جنيه</strong>' +
           '<div style="font-size:13px; color:#555;">' +
         'السعر: <strong>' + esc(fareValue) + ' جنيه</strong> | الراكب: ' + esc(ride.riderUsername) + distBadgeHtml +
       '</div>' +
@@ -1600,7 +1623,7 @@ function syncSingleRideToCloud(ride, patch = null) {
     console.error("Failed to sync ride:", ride.id, err);
     if (typeof window.showFirestoreNotice === "function") {
           window.showFirestoreNotice(
-            "تعذر مزامنة الرحلة مع السحابة: " + (err && err.message ? err.message : err)
+            "تعذر مزامنة الرحلة مع السحابة: " + (err && err.message ? err.message : err) + " [uid=" + String((window.genieAuthUid && window.genieAuthUid()) || "لا يوجد") + " | riderId=" + String(ride.riderId) + " | driverId=" + String(ride.driverId) + " | status=" + String(ride.status) + "]"
           );
         }
   });
@@ -1768,6 +1791,76 @@ function riderInfoHtml(ride) {
 // ===== نهاية =====
 
 
+// ===== [GENIE+] رسائل + مندوب التوصيل =====
+function toast(msg) {
+  let t = document.getElementById("genieToast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "genieToast";
+    t.style.cssText = "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);max-width:90%;background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:99998;direction:rtl;text-align:center;";
+    document.body.appendChild(t);
+  }
+  t.textContent = msg; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = "none"; }, 4500);
+}
+function myUid() {
+  return (window.genieAuthUid && window.genieAuthUid()) || (currentUser && (currentUser.uid || currentUser.id)) || null;
+}
+let orderNotifyReady = false;
+function notifyOrderChanges(oldL, newL) {
+  if (!orderNotifyReady) { orderNotifyReady = true; return; }
+  if (!currentUser) return;
+  const old = {}; (oldL || []).forEach(function (o) { if (o && o.id) old[o.id] = o; });
+  const uid = myUid();
+  newL.forEach(function (o) {
+    if (!o || !o.id) return;
+    const prev = old[o.id];
+    if (currentUser.role === "delivery") {
+      if (!prev && o.status === "received" && !o.driverId) notifyUser("طلب توصيل جديد", o.details);
+    } else if (prev && (o.userId === uid) && prev.status !== o.status) {
+      notifyUser("تحديث طلبك", ORDER_STATUS_LABELS[o.status] || o.status);
+    }
+  });
+}
+const lastSyncedOrders = {};
+function orderPhoneLink(p) { p = (p || "").trim(); return p ? '<a href="tel:' + esc(p) + '"><strong>' + esc(p) + '</strong></a>' : "غير متوفر"; }
+
+window.claimOrder = function (orderId) {
+  const orders = getOrders();
+  const o = orders.find(function (x) { return x.id === orderId; });
+  if (!o || o.driverId || o.status !== "received") { toast("الطلب ده اتاخد من مندوب تاني."); renderDeliveryOrders(); return; }
+  o.driverId = myUid();
+  o.deliveryName = currentUser.name || currentUser.username;
+  o.deliveryPhone = currentUser.phone || "";
+  o.status = "confirmed";
+  saveOrders(orders);
+  renderDeliveryOrders();
+};
+
+function renderDeliveryOrders() {
+  const box = document.getElementById("deliveryOrdersList");
+  if (!box || !currentUser) return;
+  const uid = myUid();
+  const all = getOrders().slice().sort(function (a, b) { return (b.createdAtMs || 0) - (a.createdAtMs || 0); });
+  const fresh = all.filter(function (o) { return o.status === "received" && !o.driverId; });
+  const mine = all.filter(function (o) { return o.driverId && o.driverId === uid; });
+  const freshHtml = fresh.length ? fresh.map(function (o) {
+    return '<div class="ride-item"><div class="ride-header"><strong>طلب #' + esc(String(o.id).slice(-4)) + '</strong><span class="status-tag">جديد</span></div>' +
+      '<div style="font-size:13.5px;margin:6px 0;"><strong>التفاصيل:</strong> ' + esc(o.details) + '</div>' +
+      '<div style="font-size:13px;color:#444;"><strong>العنوان:</strong> ' + esc(o.address) + '</div>' +
+      '<div class="offer-actions" style="margin-top:8px;"><button type="button" class="btn-small btn-accept" onclick="claimOrder(\'' + esc(o.id) + '\')">استلام الطلب</button></div></div>';
+  }).join("") : '<p class="subtitle">لا توجد طلبات جديدة حاليًا.</p>';
+  const mineHtml = mine.length ? mine.map(function (o) {
+    const open = o.status === "confirmed";
+    return '<div class="ride-item"><div class="ride-header"><strong>طلب #' + esc(String(o.id).slice(-4)) + '</strong><span class="status-tag ' + (o.status === "delivered" ? "status-accepted" : "") + '">' + esc(ORDER_STATUS_LABELS[o.status] || o.status) + '</span></div>' +
+      '<div style="font-size:13.5px;margin:6px 0;"><strong>التفاصيل:</strong> ' + esc(o.details) + '</div>' +
+      '<div style="font-size:13px;color:#444;line-height:1.9;"><strong>العنوان:</strong> ' + esc(o.address) + '<br><strong>اسم العميل:</strong> ' + esc(o.userName || o.username) + '<br><strong>هاتف العميل:</strong> ' + orderPhoneLink(o.phone) + '</div>' +
+      (open ? '<div class="offer-actions" style="margin-top:8px;"><button type="button" class="btn-small btn-accept" onclick="updateOrderStatus(\'' + esc(o.id) + '\', \'delivered\')">تم التوصيل</button><button type="button" class="btn-small btn-reject" onclick="updateOrderStatus(\'' + esc(o.id) + '\', \'cancelled\')">إلغاء</button></div>' : "") + '</div>';
+  }).join("") : '<p class="subtitle">لسه ماستلمتيش طلبات.</p>';
+  box.innerHTML = '<h3>طلبات جديدة</h3>' + freshHtml + '<h3 style="margin-top:16px;">طلباتي</h3>' + mineHtml;
+}
+// ===== نهاية =====
+
 const pendingRideIds = new Set();
 
 function stableJson(o) {
@@ -1803,15 +1896,19 @@ function getOrders() {
 function saveOrders(orders) {
   cachedOrders = orders;
   localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
-  if (window.genieCloud && typeof window.genieCloud.upsertOrder === "function" && Array.isArray(orders)) {
-    orders.forEach((order) => {
-      if (order) {
-        Promise.resolve(window.genieCloud.upsertOrder(order)).catch((err) => {
-          console.error("Failed to sync order:", order.id, err);
-        });
+  if (!window.genieCloud || typeof window.genieCloud.upsertOrder !== "function" || !Array.isArray(orders)) return;
+  orders.forEach(function (order) {
+    if (!order || !order.id) return;
+    const json = stableJson(order);
+    if (lastSyncedOrders[order.id] === json) return;
+    lastSyncedOrders[order.id] = json;
+    Promise.resolve(window.genieCloud.upsertOrder(order)).catch(function (err) {
+      console.error("Failed to sync order:", order.id, err);
+      if (typeof window.showFirestoreNotice === "function") {
+        window.showFirestoreNotice("تعذر مزامنة الطلب: " + (err && err.message ? err.message : err));
       }
     });
-  }
+  });
 }
 
 document.getElementById("createOrderForm").addEventListener("submit", function (e) {
@@ -1826,6 +1923,7 @@ document.getElementById("createOrderForm").addEventListener("submit", function (
   orders.unshift({
     id: "order_" + Date.now(),
     username: currentUser ? currentUser.username : "ضيف",
+    userId: (window.genieAuthUid && window.genieAuthUid()) || (currentUser ? (currentUser.uid || currentUser.id || null) : null),
     details: details,
     address: address,
     phone: phone,
@@ -1840,11 +1938,17 @@ document.getElementById("createOrderForm").addEventListener("submit", function (
 window.updateOrderStatus = function (orderId, nextStatus) {
   const orders = getOrders();
   const order = orders.find(function (o) { return o.id === orderId; });
-  if (!order) return;
-
+  if (!order || !currentUser) return;
+  const uid = myUid();
+  const isOwner = order.userId === uid || (!order.userId && order.username === currentUser.username);
+  const isCourier = !!order.driverId && order.driverId === uid;
+  const okCancel = nextStatus === "cancelled" && ((isOwner && ["received", "confirmed"].includes(order.status)) || isCourier);
+  const okDeliver = nextStatus === "delivered" && isCourier && order.status === "confirmed";
+  if (!okCancel && !okDeliver) return;
   order.status = nextStatus;
   saveOrders(orders);
   renderOrders();
+  renderDeliveryOrders();
 };
 function esc(str) {
   return String(str ?? "")
@@ -1857,34 +1961,24 @@ function esc(str) {
 function renderOrders() {
   const container = document.getElementById("ordersList");
   if (!container) return;
-
-  const orders = getOrders();
+  const uid = myUid();
+  const orders = getOrders().filter(function (o) {
+    return currentUser && (o.userId === uid || (!o.userId && o.username === currentUser.username));
+  }).sort(function (a, b) { return (b.createdAtMs || 0) - (a.createdAtMs || 0); });
   if (orders.length === 0) {
     container.innerHTML = '<p class="subtitle">لا توجد طلبات مسجلة حتى الآن.</p>';
     return;
   }
-container.innerHTML = orders.map(function (order) {
+  container.innerHTML = orders.map(function (order) {
     const statusLabel = ORDER_STATUS_LABELS[order.status] || order.status;
-    const safeId = esc(String(order.id || "").slice(-4));
-    const safeStatus = esc(statusLabel);
-    const safeDetails = esc(order.details);
-    const safeAddress = esc(order.address);
-    const safeOrderId = esc(order.id);
-    return (
-      '<div class="ride-item">' +
-        '<div class="ride-header">' +
-          '<strong>طلب #' + safeId + '</strong>' +
-          '<span class="status-tag">' + safeStatus + '</span>' +
-        '</div>' +
-        '<div style="font-size:13.5px; margin:6px 0;"><strong>التفاصيل:</strong> ' + safeDetails + '</div>' +
-        '<div style="font-size:13px; color:#444;"><strong>العنوان:</strong> ' + safeAddress + '</div>' +
-        '<div class="offer-actions" style="margin-top:8px;">' +
-          '<button type="button" class="btn-small btn-outline" onclick="updateOrderStatus(\'' + safeOrderId + '\', \'confirmed\')">تأكيد</button>' +
-          '<button type="button" class="btn-small btn-accept" onclick="updateOrderStatus(\'' + safeOrderId + '\', \'delivered\')">تم التوصيل</button>' +
-          '<button type="button" class="btn-small btn-reject" onclick="updateOrderStatus(\'' + safeOrderId + '\', \'cancelled\')">إلغاء</button>' +
-        '</div>' +
-      '</div>'
-    );
+    const delivery = order.deliveryName
+      ? '<div style="font-size:13px;color:#1b5e20;margin-top:6px;line-height:1.9;"><strong>المندوب:</strong> ' + esc(order.deliveryName) + '<br><strong>هاتف المندوب:</strong> ' + orderPhoneLink(order.deliveryPhone) + '</div>'
+      : "";
+    const cancel = ["received", "confirmed"].includes(order.status)
+      ? '<div class="offer-actions" style="margin-top:8px;"><button type="button" class="btn-small btn-reject" onclick="updateOrderStatus(\'' + esc(order.id) + '\', \'cancelled\')">إلغاء الطلب</button></div>' : "";
+    return '<div class="ride-item"><div class="ride-header"><strong>طلب #' + esc(String(order.id || "").slice(-4)) + '</strong><span class="status-tag ' + (order.status === "delivered" ? "status-accepted" : "") + '">' + esc(statusLabel) + '</span></div>' +
+      '<div style="font-size:13.5px;margin:6px 0;"><strong>التفاصيل:</strong> ' + esc(order.details) + '</div>' +
+      '<div style="font-size:13px;color:#444;"><strong>العنوان:</strong> ' + esc(order.address) + '</div>' + delivery + cancel + '</div>';
   }).join("");
 }
  let currentServiceKey = null;
@@ -2536,6 +2630,8 @@ window.setMapPickMode = function (mode) {
     if (!currentUser) return;
     if (currentUser.role === "rider") {
       renderRiderRides();
+    } else if (currentUser.role === "delivery") {
+      renderDeliveryOrders();
     } else {
       renderDriverRides();
     }
@@ -2589,14 +2685,18 @@ window.genieCloud.subscribeRides((cloudRides) => {
     const localList = Array.isArray(cachedOrders) ? cachedOrders : [];
     const merged = [...incoming];
     for (const o of localList) {
-      if (o && o.id && !merged.some((item) => item && item.id === o.id)) {
+      const born = Number(String(o && o.id || "").replace("order_", "")) || 0;
+      if (o && o.id && Date.now() - born < 20000 && !merged.some((item) => item && item.id === o.id)) {
         merged.unshift(o);
       }
     }
+    merged.forEach(function (o) { if (o && o.id) lastSyncedOrders[o.id] = stableJson(o); });
+    notifyOrderChanges(localList, merged);
     cachedOrders = merged;
     localStorage.setItem(ORDERS_KEY, JSON.stringify(merged));
     if (currentUser && typeof renderOrders === "function") {
       renderOrders();
+      renderDeliveryOrders();
     }
   });
 })();
@@ -2634,6 +2734,7 @@ window.genieCloud.subscribeRides((cloudRides) => {
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
   const auth = getAuth(app);
+  window.genieAuthUid = function () { return auth.currentUser ? auth.currentUser.uid : null; };
   // Register account in Firestore
 window.genieRegister = async function ({ username, name, phone, email, password, role = "user", nationalId = "", vehicleType = "", carModel = "", carColor = "" }) {
   try {
@@ -2790,11 +2891,18 @@ window.showFirestoreNotice = function (message) {
       createdAtMs: ride.createdAtMs || Date.now()
     };
     if (!auth.currentUser) throw new Error("جلسة الدخول منتهية، سجلي خروج وادخلي تاني.");
-    await setDoc(doc(db, "rides", rideId), payload);
+    if (window.__expectedUid && auth.currentUser.uid !== window.__expectedUid) {
+      throw new Error("اتفتح حساب تاني في نفس المتصفح فالجلسة اتبدلت. افتحي الراكب والكابتن من متصفحين أو جهازين مختلفين (أو واحد منهم في نافذة خاصة Incognito)، وسجلي دخول تاني.");
+    }
+    const cleanPayload = JSON.parse(JSON.stringify(payload));
+    await setDoc(doc(db, "rides", rideId), cleanPayload);
     return payload;
   },
   async patchRide(rideId, patch) {
     if (!auth.currentUser) throw new Error("جلسة الدخول منتهية، سجلي خروج وادخلي تاني.");
+    if (window.__expectedUid && auth.currentUser.uid !== window.__expectedUid) {
+      throw new Error("اتفتح حساب تاني في نفس المتصفح فالجلسة اتبدلت. افتحي الراكب والكابتن من متصفحين أو جهازين مختلفين (أو واحد منهم في نافذة خاصة Incognito)، وسجلي دخول تاني.");
+    }
     await updateDoc(doc(db, "rides", rideId), patch);
   },
   subscribeOrders(callback) {
