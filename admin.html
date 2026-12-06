@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GENIE — لوحة التحكم</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --bg:#f3f5f9; --card:#fff; --ink:#1b2430; --mut:#6b7686; --pri:#4a148c; --ok:#1b8a3a; --bad:#c62828; --warn:#e08a00; --line:#e3e8ef; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Tahoma, Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  .hidden { display:none !important; }
+  header { background:var(--pri); color:#fff; padding:12px 18px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header button, .btn { background:#fff; color:var(--pri); border:0; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; font-size:13px; }
+  .btn.dark { background:var(--pri); color:#fff; }
+  main { max-width:1200px; margin:0 auto; padding:14px; }
+  .login { max-width:380px; margin:12vh auto; background:var(--card); padding:24px; border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.08); }
+  .login h2 { margin-top:0; }
+  input, select { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; font-size:14px; margin:6px 0 10px; font-family:inherit; }
+  .err { color:var(--bad); font-size:13px; min-height:18px; }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .toolbar select, .toolbar input { width:auto; margin:0; }
+  .tabs button { background:#e9edf4; color:var(--ink); border:0; padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:600; }
+  .tabs button.on { background:var(--pri); color:#fff; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:14px; }
+  .kpi { background:var(--card); border-radius:12px; padding:14px; box-shadow:0 1px 4px rgba(0,0,0,.05); }
+  .kpi .n { font-size:26px; font-weight:800; }
+  .kpi .l { color:var(--mut); font-size:13px; margin-top:2px; }
+  .two { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; margin-bottom:14px; }
+  .card { background:var(--card); border-radius:12px; padding:14px; box-shadow:0 1px 4px rgba(0,0,0,.05); overflow-x:auto; }
+  .card h3 { margin:0 0 10px; font-size:15px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:8px 6px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th { color:var(--mut); font-weight:600; }
+  .tag { padding:2px 8px; border-radius:10px; font-size:12px; background:#eef1f6; }
+  .tag.completed { background:#e3f6e8; color:var(--ok); } .tag.cancelled { background:#fde7e7; color:var(--bad); }
+  .tag.open { background:#fff4d9; color:var(--warn); } .tag.accepted, .tag.arrived, .tag.in_progress { background:#e4ecff; color:#1d4fd8; }
+  .bars { display:flex; align-items:flex-end; gap:6px; height:140px; }
+  .bar { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; font-size:11px; color:var(--mut); }
+  .bar i { display:block; width:100%; background:var(--pri); border-radius:4px 4px 0 0; min-height:2px; }
+  .hbar { display:flex; align-items:center; gap:8px; margin:6px 0; font-size:13px; }
+  .hbar span.b { height:10px; background:var(--pri); border-radius:5px; display:inline-block; }
+  #map { height:380px; border-radius:10px; }
+  .note { color:var(--mut); font-size:12px; margin-top:6px; }
+</style>
+</head>
+<body>
+
+<div id="loginBox" class="login">
+  <h2>🔐 لوحة تحكم GENIE</h2>
+  <div class="note">للأدمن فقط. سجّلي بنفس حسابك في التطبيق.</div>
+  <input id="email" type="email" placeholder="البريد الإلكتروني" autocomplete="username" />
+  <input id="pass" type="password" placeholder="كلمة المرور" autocomplete="current-password" />
+  <button class="btn dark" id="loginBtn" style="width:100%;padding:11px;">دخول</button>
+  <div class="err" id="loginErr"></div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>🚖 GENIE — لوحة التحكم</h1>
+    <span id="who" style="font-size:12px;opacity:.85;"></span>
+    <button id="logoutBtn">تسجيل خروج</button>
+  </header>
+  <main>
+    <div class="toolbar">
+      <div class="tabs">
+        <button data-tab="over" class="on">نظرة عامة</button>
+        <button data-tab="rides">الرحلات</button>
+        <button data-tab="drivers">الكباتن</button>
+        <button data-tab="users">المستخدمين</button>
+        <button data-tab="orders">الدليفري</button>
+        <button data-tab="map">الخريطة</button>
+      </div>
+      <select id="range">
+        <option value="1">النهارده</option>
+        <option value="7" selected>آخر 7 أيام</option>
+        <option value="30">آخر 30 يوم</option>
+        <option value="0">كل المتاح</option>
+      </select>
+      <label style="font-size:13px;">عمولة المنصة %
+        <input id="commission" type="number" min="0" max="100" value="10" style="width:70px;" />
+      </label>
+      <span class="note" id="status"></span>
+    </div>
+
+    <section id="tab-over">
+      <div class="grid" id="kpis"></div>
+      <div class="two">
+        <div class="card"><h3>الرحلات يوم بيوم (آخر 14 يوم)</h3><div class="bars" id="dayBars"></div></div>
+        <div class="card"><h3>حالات الرحلات</h3><div id="statusBars"></div><h3 style="margin-top:14px;">أنواع المركبات</h3><div id="vehBars"></div></div>
+      </div>
+    </section>
+
+    <section id="tab-rides" class="hidden">
+      <div class="card">
+        <div class="toolbar">
+          <select id="statusFilter">
+            <option value="">كل الحالات</option><option value="open">مفتوحة</option><option value="accepted">متفق عليها</option>
+            <option value="arrived">الكابتن وصل</option><option value="in_progress">جارية</option><option value="completed">مكتملة</option><option value="cancelled">ملغية</option>
+          </select>
+          <input id="rideSearch" placeholder="بحث: اسم راكب / كابتن / مكان" style="min-width:220px;" />
+          <button class="btn dark" id="csvBtn">تحميل CSV</button>
+        </div>
+        <table><thead><tr><th>الوقت</th><th>من ← إلى</th><th>الحالة</th><th>السعر</th><th>الراكب</th><th>الكابتن</th><th>المركبة</th><th>تقييم الكابتن</th></tr></thead><tbody id="rideRows"></tbody></table>
+        <div class="note" id="rideCount"></div>
+      </div>
+    </section>
+
+    <section id="tab-drivers" class="hidden">
+      <div class="card"><h3>ترتيب الكباتن (في الفترة المختارة)</h3>
+        <table><thead><tr><th>الكابتن</th><th>رحلات مكتملة</th><th>ملغية</th><th>إجمالي المبالغ</th><th>مستحقات المنصة</th><th>متوسط التقييم</th></tr></thead><tbody id="drvRows"></tbody></table></div>
+    </section>
+
+    <section id="tab-users" class="hidden">
+      <div class="card"><h3>المستخدمين</h3>
+        <div class="toolbar"><select id="roleFilter"><option value="">كل الأنواع</option><option value="rider">راكب</option><option value="driver">كابتن</option><option value="delivery">مندوب</option></select>
+        <button class="btn dark" id="reloadUsers">تحديث</button></div>
+        <table><thead><tr><th>الاسم</th><th>اليوزر</th><th>النوع</th><th>الهاتف</th><th>المركبة</th></tr></thead><tbody id="userRows"></tbody></table>
+        <div class="note">الرقم القومي مش بيتعرض هنا عمداً لحماية البيانات.</div></div>
+    </section>
+
+    <section id="tab-orders" class="hidden">
+      <div class="card"><h3>طلبات الدليفري</h3>
+        <table><thead><tr><th>الوقت</th><th>العميل</th><th>التفاصيل</th><th>الحالة</th><th>المندوب</th></tr></thead><tbody id="ordRows"></tbody></table></div>
+    </section>
+
+    <section id="tab-map" class="hidden">
+      <div class="card"><h3>الرحلات على الخريطة (🟡 مفتوحة • 🔵 جارية)</h3><div id="map"></div></div>
+    </section>
+  </main>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+import { getFirestore, collection, query, orderBy, limit, onSnapshot, getDocs, getDoc, doc } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+// نفس إعدادات index.html
+const firebaseConfig = {
+  apiKey: "AIzaSyCiEfwThH0VIHIjgqHbMb4X2PpvDcy7sdI",
+  authDomain: "genieapp-eca9d.firebaseapp.com",
+  projectId: "genieapp-eca9d",
+  storageBucket: "genieapp-eca9d.firebasestorage.app",
+  messagingSenderId: "89515367562",
+  appId: "1:89515367562:web:88e25d56b4d162a1b46173"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const STATUS = { open: "مفتوحة", accepted: "متفق عليها", arrived: "الكابتن وصل", in_progress: "جارية", completed: "مكتملة", cancelled: "ملغية" };
+const VEH = { car: "عربية", motorcycle: "موتوسيكل", truck: "نقل" };
+const ROLE = { rider: "راكب", driver: "كابتن", delivery: "مندوب" };
+const ACTIVE = ["accepted", "arrived", "in_progress"];
+
+let rides = [], users = [], orders = [], unsubs = [], mapObj = null, mapLayer = null;
+
+// ---------- الدخول ----------
+$("loginBtn").onclick = async () => {
+  $("loginErr").textContent = "";
+  try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value); }
+  catch (e) { $("loginErr").textContent = "البريد أو كلمة المرور غير صحيحة."; }
+};
+$("pass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
+$("logoutBtn").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, async (user) => {
+  unsubs.forEach((u) => u()); unsubs = [];
+  if (!user) { $("app").classList.add("hidden"); $("loginBox").classList.remove("hidden"); return; }
+  let isAdmin = false;
+  try { isAdmin = (await getDoc(doc(db, "admins", user.uid))).exists(); } catch (e) {}
+  if (!isAdmin) {
+    $("loginErr").textContent = "الحساب ده مش أدمن. (UID: " + user.uid + ")";
+    await signOut(auth); return;
+  }
+  $("who").textContent = user.email || "";
+  $("loginBox").classList.add("hidden"); $("app").classList.remove("hidden");
+  start();
+});
+
+// ---------- تحميل البيانات ----------
+function start() {
+  const onErr = (what) => (e) => { $("status").textContent = "تعذر تحميل " + what + ": " + (e.code || e.message); };
+  unsubs.push(onSnapshot(query(collection(db, "rides"), orderBy("createdAtMs", "desc"), limit(2000)),
+    (s) => { rides = s.docs.map((d) => ({ id: d.id, ...d.data() })); $("status").textContent = "آخر تحديث: " + new Date().toLocaleTimeString("ar-EG"); render(); }, onErr("الرحلات")));
+  unsubs.push(onSnapshot(query(collection(db, "orders"), orderBy("createdAtMs", "desc"), limit(500)),
+    (s) => { orders = s.docs.map((d) => ({ id: d.id, ...d.data() })); render(); }, onErr("الطلبات")));
+  loadUsers();
+}
+async function loadUsers() {
+  try { users = (await getDocs(collection(db, "users"))).docs.map((d) => ({ id: d.id, ...d.data() })); render(); }
+  catch (e) { $("status").textContent = "تعذر تحميل المستخدمين: " + (e.code || e.message); }
+}
+$("reloadUsers").onclick = loadUsers;
+
+// ---------- حسابات ----------
+const num = (v) => Number(v) || 0;
+const fare = (r) => num(r.agreedFare) || num(r.proposedFare);
+function inRange(ms) {
+  const days = num($("range").value);
+  if (!days) return true;
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  return ms >= d.getTime() - (days - 1) * 86400000;
+}
+const ms = (r) => num(r.createdAtMs) || num(String(r.id || "").replace(/\D/g, ""));
+const fmt = (n) => Math.round(n).toLocaleString("ar-EG");
+const comm = () => num($("commission").value) / 100;
+
+function render() {
+  const R = rides.filter((r) => inRange(ms(r)));
+  const done = R.filter((r) => r.status === "completed");
+  const gross = done.reduce((a, r) => a + fare(r), 0);
+  const rated = done.filter((r) => num(r.driverRating) > 0);
+  const avgRate = rated.length ? rated.reduce((a, r) => a + num(r.driverRating), 0) / rated.length : 0;
+  const k = [
+    ["إجمالي الرحلات", R.length], ["مكتملة", done.length], ["ملغية", R.filter((r) => r.status === "cancelled").length],
+    ["جارية دلوقتي", rides.filter((r) => ACTIVE.includes(r.status)).length], ["مفتوحة (بانتظار كباتن)", rides.filter((r) => r.status === "open").length],
+    ["إجمالي المبالغ (ج)", fmt(gross)], ["مستحقات المنصة (ج)", fmt(gross * comm())], ["متوسط سعر الرحلة (ج)", done.length ? fmt(gross / done.length) : "0"],
+    ["متوسط تقييم الكباتن", avgRate ? avgRate.toFixed(1) + " ★" : "—"],
+    ["رُكّاب", users.filter((u) => u.role === "rider").length], ["كباتن", users.filter((u) => u.role === "driver").length], ["مناديب", users.filter((u) => u.role === "delivery").length],
+    ["طلبات دليفري", orders.filter((o) => inRange(ms(o))).length]
+  ];
+  $("kpis").innerHTML = k.map((x) => '<div class="kpi"><div class="n">' + esc(x[1]) + '</div><div class="l">' + esc(x[0]) + "</div></div>").join("");
+
+  // رحلات يوم بيوم
+  const days = [];
+  for (let i = 13; i >= 0; i--) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i); days.push(d.getTime()); }
+  const counts = days.map((t) => rides.filter((r) => ms(r) >= t && ms(r) < t + 86400000).length);
+  const mx = Math.max(1, ...counts);
+  $("dayBars").innerHTML = days.map((t, i) => '<div class="bar">' + counts[i] + '<i style="height:' + (counts[i] / mx * 100) + '%"></i>' + new Date(t).getDate() + "</div>").join("");
+
+  const hb = (obj, labels) => { const m = Math.max(1, ...Object.values(obj)); return Object.keys(obj).map((k2) => '<div class="hbar"><span style="width:90px">' + esc(labels[k2] || k2) + '</span><span class="b" style="width:' + (obj[k2] / m * 160) + 'px"></span> ' + obj[k2] + "</div>").join("") || '<div class="note">لا بيانات</div>'; };
+  const bySt = {}, byVeh = {};
+  R.forEach((r) => { bySt[r.status] = (bySt[r.status] || 0) + 1; const v = r.vehicleType || "car"; byVeh[v] = (byVeh[v] || 0) + 1; });
+  $("statusBars").innerHTML = hb(bySt, STATUS); $("vehBars").innerHTML = hb(byVeh, VEH);
+
+  renderRides(R); renderDrivers(R); renderUsers(); renderOrders(); if (!$("tab-map").classList.contains("hidden")) renderMap();
+}
+
+function renderRides(R) {
+  const st = $("statusFilter").value, q = $("rideSearch").value.trim().toLowerCase();
+  const list = R.filter((r) => (!st || r.status === st) &&
+    (!q || [r.pickup, r.dropoff, r.riderUsername, r.driverUsername].join(" ").toLowerCase().includes(q)));
+  $("rideRows").innerHTML = list.slice(0, 300).map((r) =>
+    "<tr><td>" + esc(new Date(ms(r)).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })) + "</td><td>" + esc(r.pickup) + " ← " + esc(r.dropoff) +
+    '</td><td><span class="tag ' + esc(r.status) + '">' + esc(STATUS[r.status] || r.status) + "</span></td><td>" + esc(fare(r)) + " ج</td><td>" + esc(r.riderUsername) +
+    "</td><td>" + esc(r.driverUsername || "—") + "</td><td>" + esc(VEH[r.vehicleType] || r.vehicleType || "") + "</td><td>" + (r.driverRating ? "★".repeat(num(r.driverRating)) : "—") + "</td></tr>").join("");
+  $("rideCount").textContent = "عرض " + Math.min(300, list.length) + " من " + list.length + " رحلة";
+  window.__csvRows = list;
+}
+
+function renderDrivers(R) {
+  const m = {};
+  R.forEach((r) => {
+    if (!r.driverUsername) return;
+    const d = (m[r.driverUsername] = m[r.driverUsername] || { done: 0, canc: 0, sum: 0, rs: 0, rc: 0 });
+    if (r.status === "completed") { d.done++; d.sum += fare(r); if (num(r.driverRating)) { d.rs += num(r.driverRating); d.rc++; } }
+    if (r.status === "cancelled") d.canc++;
+  });
+  const rows = Object.keys(m).sort((a, b) => m[b].done - m[a].done);
+  $("drvRows").innerHTML = rows.map((n) => "<tr><td>" + esc(n) + "</td><td>" + m[n].done + "</td><td>" + m[n].canc + "</td><td>" + fmt(m[n].sum) + " ج</td><td>" + fmt(m[n].sum * comm()) + " ج</td><td>" + (m[n].rc ? (m[n].rs / m[n].rc).toFixed(1) + " ★" : "—") + "</td></tr>").join("") ||
+    '<tr><td colspan="6" class="note">لا بيانات في الفترة دي</td></tr>';
+}
+
+function renderUsers() {
+  const f = $("roleFilter").value;
+  $("userRows").innerHTML = users.filter((u) => !f || u.role === f).map((u) =>
+    "<tr><td>" + esc(u.name) + "</td><td>" + esc(u.username) + "</td><td>" + esc(ROLE[u.role] || u.role) + "</td><td>" + esc(u.phone) + "</td><td>" +
+    esc([u.vehicleType, u.carModel, u.carColor].filter(Boolean).join(" • ")) + "</td></tr>").join("");
+}
+$("roleFilter").onchange = renderUsers;
+
+function renderOrders() {
+  $("ordRows").innerHTML = orders.filter((o) => inRange(ms(o))).slice(0, 200).map((o) =>
+    "<tr><td>" + esc(new Date(ms(o)).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })) + "</td><td>" + esc(o.userName || o.username || o.name) +
+    "</td><td>" + esc(String(o.details || o.description || "").slice(0, 60)) + "</td><td>" + esc(o.status) + "</td><td>" + esc(o.deliveryName || o.driverUsername || "—") + "</td></tr>").join("") ||
+    '<tr><td colspan="5" class="note">لا طلبات</td></tr>';
+}
+
+function renderMap() {
+  if (typeof L === "undefined") return;
+  if (!mapObj) {
+    mapObj = L.map("map").setView([26.5569, 31.6948], 12);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "Tiles &copy; Esri" }).addTo(mapObj);
+    mapLayer = L.layerGroup().addTo(mapObj);
+  }
+  setTimeout(() => mapObj.invalidateSize(), 100);
+  mapLayer.clearLayers();
+  const pts = [];
+  rides.filter((r) => r.status === "open" || ACTIVE.includes(r.status)).forEach((r) => {
+    const p = ACTIVE.includes(r.status) && r.driverLocation && typeof r.driverLocation.lat === "number" ? r.driverLocation : r.pickupCoords;
+    if (!p || typeof p.lat !== "number") return;
+    const color = ACTIVE.includes(r.status) ? "#1d4fd8" : "#e0a800";
+    L.circleMarker([p.lat, p.lng], { radius: 9, color: color, fillColor: color, fillOpacity: 0.8 }).addTo(mapLayer)
+      .bindPopup(esc(r.pickup) + " ← " + esc(r.dropoff) + "<br>" + esc(STATUS[r.status]) + " • " + esc(fare(r)) + " ج<br>" + esc(r.driverUsername || ""));
+    pts.push([p.lat, p.lng]);
+  });
+  if (pts.length) mapObj.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+}
+
+// ---------- تبويبات وفلاتر ----------
+document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  ["over", "rides", "drivers", "users", "orders", "map"].forEach((t) => $("tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+  if (b.dataset.tab === "map") renderMap();
+});
+["range", "statusFilter", "rideSearch", "commission"].forEach((id) => $(id).addEventListener("input", render));
+$("range").addEventListener("change", render);
+$("commission").value = localStorage.getItem("genie_commission") || 10;
+$("commission").addEventListener("input", () => localStorage.setItem("genie_commission", $("commission").value));
+
+$("csvBtn").onclick = () => {
+  const rows = [["id", "time", "pickup", "dropoff", "status", "fare", "rider", "driver", "vehicle", "driverRating"]]
+    .concat((window.__csvRows || []).map((r) => [r.id, new Date(ms(r)).toISOString(), r.pickup, r.dropoff, r.status, fare(r), r.riderUsername, r.driverUsername || "", r.vehicleType || "", r.driverRating || ""]));
+  const csv = "\ufeff" + rows.map((r) => r.map((c) => '"' + String(c == null ? "" : c).replace(/"/g, '""') + '"').join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "genie-rides.csv"; a.click();
+};
+</script>
+</body>
+</html>
