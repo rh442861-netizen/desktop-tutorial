@@ -419,6 +419,13 @@
   font-weight: bold;
   color: #1e293b;
 }
+@media (max-width: 820px) {
+  #servicesHub { display:flex; flex-direction:column; min-height:calc(100vh - 150px); min-height:calc(100dvh - 150px); margin-bottom:0; }
+  #servicesHub .services-grid { flex:1; grid-template-rows:1fr 1fr; gap:14px; }
+  #servicesHub .service-tile { padding:12px 8px; gap:12px; border-radius:20px; min-height:0; }
+  #servicesHub .service-tile img { width:min(62%,150px); height:auto; aspect-ratio:1/1; max-height:62%; }
+  #servicesHub .service-tile span { font-size:20px; }
+}
 .map-picker-box {
   margin-bottom: 14px;
 }
@@ -464,7 +471,6 @@
 
 </head>
 <body>
-<div id="genieVersion" style="position:fixed;bottom:4px;left:6px;font:10px system-ui;color:#888;z-index:5;pointer-events:none;direction:ltr;">GENIE v8 - splash+sync+profile</div>
 
   <!-- شاشة الدخول وإنشاء الحساب -->
   <div id="authScreen" class="auth-screen">
@@ -497,11 +503,13 @@
           </form>
 
           <div id="loginMsg" class="msg"></div>
+          <p class="switch-text"><span class="switch-link" id="forgotPwd">نسيت كلمة المرور؟</span></p>
 
           <p class="switch-text">
             معندكش حساب؟
             <span class="switch-link" id="goToRegister">اعمل حساب جديد</span>
           </p>
+          <p class="switch-text" style="font-size:12.5px;"><a href="#" onclick="genieShowPrivacy();return false;" class="switch-link">سياسة الخصوصية</a></p>
         </div>
 
      <div id="registerView" class="hidden">
@@ -540,6 +548,13 @@
   <input type="text" id="regCarModel" placeholder="مثال: هيونداي أكسنت 2019" />
   <label for="regCarColor" style="margin-top:8px;">اللون</label>
   <input type="text" id="regCarColor" placeholder="مثال: أبيض" />
+  <label for="regLicensePhoto" style="margin-top:8px;">صورة رخصة القيادة</label>
+  <input type="file" id="regLicensePhoto" accept="image/*" />
+  <label for="regVehicleLicensePhoto" style="margin-top:8px;">صورة رخصة المركبة</label>
+  <input type="file" id="regVehicleLicensePhoto" accept="image/*" />
+  <label for="regVehiclePhoto" style="margin-top:8px;">صورة المركبة</label>
+  <input type="file" id="regVehiclePhoto" accept="image/*" />
+  <small style="display:block;margin-top:6px;color:#666;">الأوراق بتظهر للإدارة بس للمراجعة، ومش بتظهر لأي راكب.</small>
 </div>
     <div class="form-group">
       <label for="regFirstName">الاسم الأول</label>
@@ -570,6 +585,7 @@
       <label for="regPassword">كلمة المرور (Password)</label>
       <input type="password" id="regPassword" placeholder="اختر كلمة مرور" required />
     </div>
+    <p style="font-size:12.5px;color:#555;margin:0 0 10px;">بإنشاء الحساب أنت موافق على <a href="#" onclick="genieShowPrivacy();return false;" class="switch-link">سياسة الخصوصية</a>.</p>
     <button type="submit" id="registerSubmitBtn" class="btn-primary">إنشاء حساب</button>
   </form>
 
@@ -600,6 +616,7 @@
       </div>
 
       <div style="display: flex; gap: 10px; align-items: center;">
+        <button id="genieMenuBtn" class="btn-small btn-outline" type="button" aria-label="القائمة" style="font-size:20px;line-height:1;padding:6px 12px;">☰</button>
         <button id="logoutBtn" class="btn-small btn-reject" type="button">تسجيل خروج</button>
       </div>
     </div>
@@ -608,7 +625,7 @@
   <p class="subtitle">اختاري نوع الخدمة عشان يفتحلك القسم المناسب على طول.</p>
 
   <div class="services-grid">
-    <div class="service-tile active" data-service="ride" onclick="selectServiceHub('ride')">
+    <div class="service-tile" data-service="ride" onclick="selectServiceHub('ride')">
       <img src="WhatsApp Image 2026-11-30 at 7.59.39 PM.jpeg" alt="رحلة" />
       <span>رحلة</span>
     </div>
@@ -652,21 +669,7 @@
             <input type="number" id="fareInput" min="1" placeholder="مثال: 45" required />
             <small id="fareHint" style="display:block;margin-top:6px;color:#4a148c;font-weight:600;"></small>
           </div>
-          <label>اختاري الفئة المطلوبة:</label>
-<div class="vehicle-grid" id="vehicleSelector">
-  <div class="vehicle-card active" data-type="car" onclick="selectVehicleType('car')">
-    <img src="WhatsApp Image 2026-11-30 at 4.51.45 PM (1).jpeg" alt="عربية" />
-    <span>عربية</span>
-  </div>
-  <div class="vehicle-card" data-type="motorcycle" onclick="selectVehicleType('motorcycle')">
-    <img src="WhatsApp Image 2026-11-30 at 5.08.21 PM.jpeg" alt="موتوسيكل" />
-    <span>موتوسيكل</span>
-  </div>
-  <div class="vehicle-card" data-type="truck" onclick="selectVehicleType('truck')">
-    <img src="WhatsApp Image 2026-11-30 at 5.07.51 PM.jpeg" alt="عربية نقل" />
-    <span>عربية نقل</span>
-  </div>
-</div>
+          <!-- [تعديل] اتشال اختيار الفئة (الفئة بتتحدد من تاب الخدمة: رحلة / موتوسيكل / شحن) -->
 <div class="map-picker-box">
   <div class="map-mode-bar">
     <button type="button" id="modePickupBtn" class="map-mode-btn active" onclick="setMapPickMode('pickup')">
@@ -710,6 +713,13 @@
     <div class="form-group">
       <label for="orderPhoneInput">رقم الهاتف</label>
       <input type="tel" id="orderPhoneInput" placeholder="مثال: 01xxxxxxxxx" required />
+    </div>
+
+    <div class="form-group">
+      <label for="orderPhotoInput">صور للطلب (اختياري)</label>
+      <input type="file" id="orderPhotoInput" accept="image/*" multiple />
+      <small style="display:block;margin-top:6px;color:#666;">ممكن ترفعي لحد 3 صور (روشتة، منتج، عنوان...) وهتوصل للمندوب اللي هيوصّل طلبك.</small>
+      <div id="orderPhotoPreview" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"></div>
     </div>
 
     <button type="submit" class="btn-primary">إرسال الطلب</button>
@@ -845,6 +855,16 @@ if (role === "driver" && (!carModel || !carColor)) {
   showMessage(registerMsg, "من فضلك أدخلي موديل ولون المركبة.", "error");
   return;
 }
+let papers = null;
+if (role === "driver") {
+  try {
+    showMessage(registerMsg, "جاري تجهيز الأوراق...", "success");
+    papers = await window.genieReadDriverPapers();
+  } catch (pe) {
+    showMessage(registerMsg, (pe && pe.message) || "تعذر تجهيز صور الأوراق.", "error");
+    return;
+  }
+}
 
 if (role === "driver") {
   if (!nationalId) {
@@ -885,7 +905,7 @@ if (role === "driver") {
         const timeoutP = new Promise(function (resolve) {
           setTimeout(function () {
             resolve({ ok: false, message: "الاتصال بـ Firebase بطيء أو محجوب. اتأكدي من الإنترنت وافتحي الصفحة من Live Server وجربي تاني." });
-          }, 15000);
+          }, 40000);
         });
         const res = await Promise.race([timeoutP, window.genieRegister({
           username,
@@ -895,14 +915,14 @@ if (role === "driver") {
           password,
           role,
           nationalId: role === "driver" ? nationalId : "",
-          vehicleType, carModel, carColor,
+          vehicleType, carModel, carColor, papers,
         })]);
         if (submitBtn) submitBtn.disabled = false;
         if (!res || !res.ok) {
           showMessage(registerMsg, (res && res.message) || "تعذر إنشاء الحساب.", "error");
           return;
         }
-        showMessage(registerMsg, "تم إنشاء الحساب بنجاح! تقدري تسجلي دخول دلوقتي.", "success");
+        showMessage(registerMsg, (role === "driver" || role === "delivery") ? "تم إنشاء الحساب! حسابك بانتظار موافقة الإدارة، تقدري تسجلي دخول وتتابعي حالة الطلب." : "تم إنشاء الحساب بنجاح! تقدري تسجلي دخول دلوقتي.", "success");
         registerForm.reset();
       } catch (err) {
         console.error("registerForm submit error:", err);
@@ -930,6 +950,17 @@ if (role === "driver") {
 };
 
 let selectedVehicleType = "car";
+
+// [تعديل] أيقونة المركبة على الخرايط: عربية / موتوسيكل / نقل
+window.genieVehicleEmoji = function (t) { return t === "motorcycle" ? "\uD83C\uDFCD\uFE0F" : t === "truck" ? "\uD83D\uDE9A" : "\uD83D\uDE97"; };
+window.genieVehIcon = function (t) {
+  return L.divIcon({ html: '<div style="font-size:28px;line-height:28px;">' + window.genieVehicleEmoji(t) + '</div>', className: "", iconSize: [28, 28], iconAnchor: [14, 26] });
+};
+// [تعديل] الكابتن يشوف/يعرض بس على الرحلات اللي نوعها زي مركبته (موتوسيكل ← موتوسيكل)
+window.genieDriverCanTake = function (r) {
+  var t = currentUser && currentUser.vehicleType;
+  return !t || !r || !r.vehicleType || t === r.vehicleType;
+};
 
 window.selectVehicleType = function (type) {
   if (!VEHICLE_INFO[type]) return;
@@ -987,7 +1018,10 @@ window.selectVehicleType = function (type) {
   });
 
   function enterApp(user) {
-    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+    if ("Notification" in window) {
+      var permP = Notification.permission === "default" ? Notification.requestPermission() : Promise.resolve(Notification.permission);
+      Promise.resolve(permP).then(function () { setTimeout(function () { if (window.genieEnablePush) window.genieEnablePush(); }, 1500); });
+    }
     currentUser = user;
     window.__expectedUid = user.uid || user.id || null; // [GENIE+] لكشف تضارب الحسابات في نفس المتصفح
   const authEl =
@@ -1035,6 +1069,7 @@ const appEl = typeof appScreen !== "undefined" && appScreen
   }
     renderApp();
     setTimeout(function () { refreshAndCompleteProfile(); }, 0);
+    if (typeof genieApprovalGate === "function") genieApprovalGate();
   }
 
   document.getElementById("createRideForm").addEventListener("submit", function (e) {
@@ -1044,6 +1079,10 @@ const appEl = typeof appScreen !== "undefined" && appScreen
     const proposedFare = Number(document.getElementById("fareInput").value);
 
     if (!pickup || !dropoff || proposedFare <= 0) return;
+    if (!currentPickupCoords || !currentDropoffCoords) {
+      toast("حددي نقطة الانطلاق ونقطة الوصول من القايمة أو من الخريطة الأول.");
+      return;
+    }
     if (currentRouteInfo && currentRouteInfo.suggested) {
       const rr = fareRange(currentRouteInfo.suggested);
       if (proposedFare < rr.min || proposedFare > rr.max) {
@@ -1089,6 +1128,7 @@ const appEl = typeof appScreen !== "undefined" && appScreen
     const rides = getRides();
     const ride = rides.find(function (r) { return r.id === rideId; });
     if (!ride || ride.status !== "open") return;
+    if (!window.genieDriverCanTake(ride)) { toast("الرحلة دي لفئة مركبة تانية غير مركبتك."); return; }
     if (ride.offers.some(function (o) { return isMineAsDriver(o); })) {
       toast("بعتّ عرض على الرحلة دي بالفعل.");
       return;
@@ -1285,7 +1325,7 @@ function getDriverInfoBoxHtml(ride) {
   const driverName = prof.name || ride.driverName || ride.driverUsername;
   const driverPhone = (prof.phone || ride.driverPhone || "").trim();
   const carParts = [
-    prof.vehicleType || ride.vehicleType,
+    ({ car: "عربية", motorcycle: "موتوسيكل", truck: "عربية نقل" })[prof.vehicleType || ride.vehicleType] || prof.vehicleType || ride.vehicleType,
     prof.carModel || ride.carModel,
     prof.carColor || ride.carColor
   ].filter(Boolean);
@@ -1298,7 +1338,7 @@ function getDriverInfoBoxHtml(ride) {
   return (
     '<div class="driver-info-box" style="margin:10px 0; padding:10px; border-radius:10px; background:#f9fbfd; border:1px solid #d9e2ec;">' +
       '<div style="font-weight:700; margin-bottom:4px;">الكابتن: ' + esc(driverName) + '</div>' +
-      '<div style="font-size:13px; color:#444; margin-bottom:6px;">العربية: ' + esc(carInfoText) + '</div>' +
+      '<div style="font-size:13px; color:#444; margin-bottom:6px;">المركبة: ' + esc(carInfoText) + '</div>' +
       '<div>' + callBtnHtml + '</div>' +
     '</div>'
   );
@@ -1506,7 +1546,7 @@ function restoreChatDrafts() {
   if (typeof startDriverLiveLocation === "function") startDriverLiveLocation();
   let relevantRides = allRides.filter(function (r) {
     return (
-      r.status === "open" ||
+      (r.status === "open" && window.genieDriverCanTake(r)) ||
       isMineAsDriver(r)
     );
   });
@@ -1611,8 +1651,12 @@ function getRides() {
 }
 
 function saveRidesLocalOnly(rides) {
-  cachedRides = rides;
-  localStorage.setItem(RIDES_KEY, JSON.stringify(rides));
+  var base = Array.isArray(cachedRides) ? cachedRides : JSON.parse(localStorage.getItem(RIDES_KEY) || "[]");
+  var ids = {};
+  (rides || []).forEach(function (r) { if (r && r.id) ids[r.id] = 1; });
+  var merged = (rides || []).concat(base.filter(function (r) { return r && r.id && !ids[r.id]; }));
+  cachedRides = merged;
+  try { localStorage.setItem(RIDES_KEY, JSON.stringify(merged)); } catch (e) {}
 }
 
 function syncSingleRideToCloud(ride, patch = null) {
@@ -1696,7 +1740,7 @@ function notifyChanges(oldList, newList) {
     if (!r || !r.id) return;
     const o = old[r.id];
     if (currentUser.role === "driver") {
-      if (!o && r.status === "open") notifyUser("طلب رحلة جديد", r.pickup + " ← " + r.dropoff);
+      if (!o && r.status === "open" && window.genieDriverCanTake(r)) notifyUser("طلب رحلة جديد", r.pickup + " ← " + r.dropoff);
       else if (o && isMineAsDriver(r) && o.status !== r.status) notifyUser("تحديث الرحلة", RIDE_STATUS_LABELS[r.status] || r.status);
     } else if (isMineAsRider(r) && o) {
       if ((r.offers || []).length > (o.offers || []).length) notifyUser("عرض جديد على رحلتك", "وصلك عرض سعر جديد");
@@ -1757,7 +1801,7 @@ function updateDriverMapPos() {
   if (!driverMapObj || !window.lastDriverPos) return;
   const p = window.lastDriverPos;
   if (driverPosMarker) driverPosMarker.setLatLng([p.lat, p.lng]);
-  else driverPosMarker = L.marker([p.lat, p.lng]).addTo(driverMapObj).bindPopup("انت هنا");
+  else driverPosMarker = L.marker([p.lat, p.lng], { icon: window.genieVehIcon(currentUser && currentUser.vehicleType) }).addTo(driverMapObj).bindPopup("انت هنا");
   if (!driverMapCentered) { driverMapObj.setView([p.lat, p.lng], 14); driverMapCentered = true; }
   const hint = document.getElementById("driverMapHint");
   if (hint) hint.textContent = "تم تحديد موقعك. الدبابيس الأخرى هي أماكن انطلاق الرحلات.";
@@ -1850,13 +1894,14 @@ function renderDeliveryOrders() {
     return '<div class="ride-item"><div class="ride-header"><strong>طلب #' + esc(String(o.id).slice(-4)) + '</strong><span class="status-tag">جديد</span></div>' +
       '<div style="font-size:13.5px;margin:6px 0;"><strong>التفاصيل:</strong> ' + esc(o.details) + '</div>' +
       '<div style="font-size:13px;color:#444;"><strong>العنوان:</strong> ' + esc(o.address) + '</div>' +
+      ((o.photoCount || (o.photos || []).length) ? '<div style="font-size:13px;color:#4a148c;margin-top:4px;">📷 الطلب فيه ' + esc(o.photoCount || (o.photos || []).length) + ' صور (هتظهر بعد ما تستلمي الطلب)</div>' : '') +
       '<div class="offer-actions" style="margin-top:8px;"><button type="button" class="btn-small btn-accept" onclick="claimOrder(\'' + esc(o.id) + '\')">استلام الطلب</button></div></div>';
   }).join("") : '<p class="subtitle">لا توجد طلبات جديدة حاليًا.</p>';
   const mineHtml = mine.length ? mine.map(function (o) {
     const open = o.status === "confirmed";
     return '<div class="ride-item"><div class="ride-header"><strong>طلب #' + esc(String(o.id).slice(-4)) + '</strong><span class="status-tag ' + (o.status === "delivered" ? "status-accepted" : "") + '">' + esc(ORDER_STATUS_LABELS[o.status] || o.status) + '</span></div>' +
       '<div style="font-size:13.5px;margin:6px 0;"><strong>التفاصيل:</strong> ' + esc(o.details) + '</div>' +
-      '<div style="font-size:13px;color:#444;line-height:1.9;"><strong>العنوان:</strong> ' + esc(o.address) + '<br><strong>اسم العميل:</strong> ' + esc(o.userName || o.username) + '<br><strong>هاتف العميل:</strong> ' + orderPhoneLink(o.phone) + '</div>' +
+      '<div style="font-size:13px;color:#444;line-height:1.9;"><strong>العنوان:</strong> ' + esc(o.address) + '<br><strong>اسم العميل:</strong> ' + esc(o.userName || o.username) + '<br><strong>هاتف العميل:</strong> ' + orderPhoneLink(o.phone) + '</div>' + orderPhotosHtml(o) +
       (open ? '<div class="offer-actions" style="margin-top:8px;"><button type="button" class="btn-small btn-accept" onclick="updateOrderStatus(\'' + esc(o.id) + '\', \'delivered\')">تم التوصيل</button><button type="button" class="btn-small btn-reject" onclick="updateOrderStatus(\'' + esc(o.id) + '\', \'cancelled\')">إلغاء</button></div>' : "") + '</div>';
   }).join("") : '<p class="subtitle">لسه ماستلمتيش طلبات.</p>';
   box.innerHTML = '<h3>طلبات جديدة</h3>' + freshHtml + '<h3 style="margin-top:16px;">طلباتي</h3>' + mineHtml;
@@ -1927,6 +1972,7 @@ async function refreshAndCompleteProfile(tries) {
     currentUser = Object.assign({}, fresh);
     localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
   }
+  if (typeof genieApprovalGate === "function") genieApprovalGate();
   const needPhone = !currentUser.phone;
   const needCar = currentUser.role === "driver" && (!currentUser.carModel || !currentUser.carColor);
   if (needPhone || needCar) showProfileCompletion(needPhone, needCar);
@@ -2004,7 +2050,7 @@ function getOrders() {
 
 function saveOrders(orders) {
   cachedOrders = orders;
-  localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+  genieStoreOrdersLocal(orders);
   if (!window.genieCloud || typeof window.genieCloud.upsertOrder !== "function" || !Array.isArray(orders)) return;
   orders.forEach(function (order) {
     if (!order || !order.id) return;
@@ -2020,27 +2066,157 @@ function saveOrders(orders) {
   });
 }
 
-document.getElementById("createOrderForm").addEventListener("submit", function (e) {
+// ===== [تعديل] صور الطلبات: ضغط الصورة قبل الرفع + عرضها للمندوب =====
+function genieCompressImage(file, maxSide, quality) {
+  return new Promise(function (resolve, reject) {
+    var fr = new FileReader();
+    fr.onerror = function () { reject(new Error("read")); };
+    fr.onload = function () {
+      var img = new Image();
+      img.onerror = function () { reject(new Error("img")); };
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        var k = Math.min(1, maxSide / Math.max(w, h));
+        w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        var ctx = c.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL("image/jpeg", quality));
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+async function genieReadOrderPhotos() {
+  var inp = document.getElementById("orderPhotoInput");
+  var files = inp && inp.files ? Array.prototype.slice.call(inp.files).filter(function (f) { return /^image\//.test(f.type); }).slice(0, 3) : [];
+  if (!files.length) return [];
+  // مستند Firestore لازم يفضل أقل من 1MB، فبنصغّر الصور لحد ما المجموع يبقى مناسب
+  var tries = [[900, 0.72], [700, 0.6], [520, 0.5]];
+  for (var i = 0; i < tries.length; i++) {
+    var out = [];
+    for (var j = 0; j < files.length; j++) out.push(await genieCompressImage(files[j], tries[i][0], tries[i][1]));
+    var total = out.reduce(function (a, b) { return a + b.length; }, 0);
+    if (total <= 800000) return out;
+  }
+  throw new Error("too_big");
+}
+function genieClearOrderPhotoPreview() {
+  var inp = document.getElementById("orderPhotoInput"), box = document.getElementById("orderPhotoPreview");
+  if (inp) inp.value = "";
+  if (box) { box.querySelectorAll("img").forEach(function (im) { try { URL.revokeObjectURL(im.src); } catch (e) {} }); box.innerHTML = ""; }
+}
+(function () {
+  var inp = document.getElementById("orderPhotoInput");
+  if (!inp) return;
+  inp.addEventListener("change", function () {
+    var box = document.getElementById("orderPhotoPreview");
+    if (!box) return;
+    box.querySelectorAll("img").forEach(function (im) { try { URL.revokeObjectURL(im.src); } catch (e) {} });
+    box.innerHTML = "";
+    var files = Array.prototype.slice.call(inp.files || []).filter(function (f) { return /^image\//.test(f.type); });
+    if (files.length > 3) toast("هنستخدم أول 3 صور بس.");
+    files.slice(0, 3).forEach(function (f) {
+      var im = document.createElement("img");
+      im.src = URL.createObjectURL(f);
+      im.style.cssText = "width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid #ddd;";
+      box.appendChild(im);
+    });
+  });
+})();
+window.genieShowPhoto = function (src) {
+  if (!/^data:image\//.test(String(src || ""))) return;
+  var o = document.createElement("div");
+  o.style.cssText = "position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out;";
+  var im = document.createElement("img");
+  im.src = src; im.style.cssText = "max-width:100%;max-height:100%;border-radius:10px;";
+  o.appendChild(im);
+  o.addEventListener("click", function () { o.remove(); });
+  document.body.appendChild(o);
+};
+var genieOrderPhotosCache = {}, genieOrderPhotosState = {};
+function genieLoadOrderPhotos(o) {
+  if (!o || !o.id || genieOrderPhotosState[o.id] || !window.genieOrderPhotosCloud) return;
+  genieOrderPhotosState[o.id] = "loading";
+  window.genieOrderPhotosCloud.load(o.id).then(function (arr) {
+    genieOrderPhotosCache[o.id] = arr || [];
+    genieOrderPhotosState[o.id] = "done";
+    try { renderOrders(); renderDeliveryOrders(); } catch (e) {}
+  }).catch(function () { genieOrderPhotosState[o.id] = "failed"; try { renderOrders(); renderDeliveryOrders(); } catch (e) {} });
+}
+function orderPhotosHtml(o) {
+  var src = (o && Array.isArray(o.photos) && o.photos.length) ? o.photos : (genieOrderPhotosCache[o && o.id] || []);
+  var list = src.filter(function (p) { return typeof p === "string" && p.indexOf("data:image/") === 0; });
+  if (!list.length) {
+    var n = Number(o && o.photoCount) || 0;
+    if (!n) return "";
+    var st = genieOrderPhotosState[o.id];
+    if (st === "failed") return '<div style="font-size:12.5px;color:#b71c1c;margin-top:6px;">تعذر تحميل الصور.</div>';
+    genieLoadOrderPhotos(o);
+    return '<div style="font-size:12.5px;color:#666;margin-top:6px;">📷 جاري تحميل الصور...</div>';
+  }
+  return '<div style="margin-top:8px;"><strong style="font-size:13px;">صور الطلب:</strong><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">' +
+    list.map(function (p) {
+      return '<img src="' + esc(p) + '" alt="" onclick="genieShowPhoto(this.src)" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid #ddd;cursor:zoom-in;" />';
+    }).join("") + '</div></div>';
+}
+// الصور مش بتتخزن في localStorage (حجمها كبير)، بتفضل في Firestore بس
+function genieStoreOrdersLocal(list) {
+  try {
+    var slim = (Array.isArray(list) ? list : []).map(function (o) {
+      if (!o || !o.photos) return o;
+      var c = Object.assign({}, o); delete c.photos; return c;
+    });
+    localStorage.setItem(ORDERS_KEY, JSON.stringify(slim));
+  } catch (e) {}
+}
+
+document.getElementById("createOrderForm").addEventListener("submit", async function (e) {
   e.preventDefault();
+  const formEl = e.target;
+  const submitBtn = formEl.querySelector('button[type="submit"]');
   const details = document.getElementById("orderDetailsInput").value.trim();
   const address = document.getElementById("orderAddressInput").value.trim();
   const phone = document.getElementById("orderPhoneInput").value.trim();
 
   if (!details || !address || !phone) return;
 
+  let photos = [];
+  try {
+    if (submitBtn) submitBtn.disabled = true;
+    photos = await genieReadOrderPhotos();
+  } catch (err) {
+    if (submitBtn) submitBtn.disabled = false;
+    toast("تعذر تجهيز الصور. جربي صور أصغر أو ابعتي الطلب من غير صور.");
+    return;
+  }
+
   const orders = getOrders();
+  const newOrderId = "order_" + Date.now();
   orders.unshift({
-    id: "order_" + Date.now(),
+    id: newOrderId,
+    createdAtMs: Date.now(),
     username: currentUser ? currentUser.username : "ضيف",
     userId: (window.genieAuthUid && window.genieAuthUid()) || (currentUser ? (currentUser.uid || currentUser.id || null) : null),
     details: details,
     address: address,
     phone: phone,
-    status: "received"
+    status: "received",
+    ...(photos.length ? { photoCount: photos.length } : {})
   });
 
   saveOrders(orders);
-  e.target.reset();
+  if (photos.length) {
+    genieOrderPhotosCache[newOrderId] = photos;
+    if (window.genieOrderPhotosCloud) window.genieOrderPhotosCloud.save(newOrderId, photos).catch(function (err) {
+      toast("تعذر رفع صور الطلب: " + ((err && (err.code || err.message)) || ""));
+    });
+  }
+  formEl.reset();
+  genieClearOrderPhotoPreview();
+  if (submitBtn) submitBtn.disabled = false;
   renderOrders();
 });
 
@@ -2087,13 +2263,17 @@ function renderOrders() {
       ? '<div class="offer-actions" style="margin-top:8px;"><button type="button" class="btn-small btn-reject" onclick="updateOrderStatus(\'' + esc(order.id) + '\', \'cancelled\')">إلغاء الطلب</button></div>' : "";
     return '<div class="ride-item"><div class="ride-header"><strong>طلب #' + esc(String(order.id || "").slice(-4)) + '</strong><span class="status-tag ' + (order.status === "delivered" ? "status-accepted" : "") + '">' + esc(statusLabel) + '</span></div>' +
       '<div style="font-size:13.5px;margin:6px 0;"><strong>التفاصيل:</strong> ' + esc(order.details) + '</div>' +
-      '<div style="font-size:13px;color:#444;"><strong>العنوان:</strong> ' + esc(order.address) + '</div>' + delivery + cancel + '</div>';
+      '<div style="font-size:13px;color:#444;"><strong>العنوان:</strong> ' + esc(order.address) + '</div>' + orderPhotosHtml(order) + delivery + cancel + '</div>';
   }).join("");
 }
  let currentServiceKey = null;
 
 window.selectServiceHub = function (serviceKey) {
   currentServiceKey = serviceKey;
+  // [تعديل] التاب المختار هو اللي يتلوّن (بدل ما "رحلة" تفضل خضراء دايماً)
+  document.querySelectorAll("#servicesHub .service-tile").forEach(function (t) {
+    t.classList.toggle("active", t.getAttribute("data-service") === serviceKey);
+  });
 
   const hubEl = document.getElementById("servicesHub");
   if (hubEl) hubEl.classList.add("hidden");
@@ -2435,6 +2615,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
 window.backToServicesHub = function () {
   currentServiceKey = null;
+  // [تعديل] نمسح التحديد لما نرجع لقايمة الخدمات
+  document.querySelectorAll("#servicesHub .service-tile").forEach(function (t) { t.classList.remove("active"); });
   const hubEl = document.getElementById("servicesHub");
   const riderDash = document.getElementById("riderDashboard");
   const ordersSec = document.getElementById("ordersSection");
@@ -2683,11 +2865,15 @@ function renderRiderTrackingMaps(myRides) {
 
     const pickup = ride.pickupCoords || { lat: 26.5569, lng: 31.6948 };
     const driver = ride.driverLocation || pickup;
+    const vt = (ride.driverInfo && ride.driverInfo.vehicleType) || ride.vehicleType;
 
     const existing = riderTrackingMaps[ride.id];
     if (existing && existing.map && existing.containerEl === el) {
       if (existing.driverMarker && ride.driverLocation) {
         existing.driverMarker.setLatLng([driver.lat, driver.lng]);
+      } else if (!existing.driverMarker && ride.driverLocation) {
+        // [تعديل] لو موقع الكابتن وصل بعد فتح الخريطة، نرسم أيقونته (كان مش بيتعمل)
+        existing.driverMarker = L.marker([driver.lat, driver.lng], { icon: window.genieVehIcon(vt) }).addTo(existing.map).bindPopup("الكابتن: " + (ride.driverUsername || ""));
       }
       setTimeout(function () {
         existing.map.invalidateSize();
@@ -2704,7 +2890,7 @@ function renderRiderTrackingMaps(myRides) {
     const pickupMarker = L.marker([pickup.lat, pickup.lng]).addTo(tMap).bindPopup("نقطة الانطلاق");
     let driverMarker = null;
     if (ride.driverLocation) {
-      driverMarker = L.marker([driver.lat, driver.lng])
+      driverMarker = L.marker([driver.lat, driver.lng], { icon: window.genieVehIcon(vt) })
         .addTo(tMap)
         .bindPopup("الكابتن: " + (ride.driverUsername || ""))
         .openPopup();
@@ -2805,7 +2991,7 @@ window.genieCloud.subscribeRides((cloudRides) => {
     merged.forEach(function (o) { if (o && o.id) lastSyncedOrders[o.id] = stableJson(o); });
     notifyOrderChanges(localList, merged);
     cachedOrders = merged;
-    localStorage.setItem(ORDERS_KEY, JSON.stringify(merged));
+    genieStoreOrdersLocal(merged);
     if (currentUser && typeof renderOrders === "function") {
       renderOrders();
       renderDeliveryOrders();
@@ -2820,6 +3006,7 @@ window.genieCloud.subscribeRides((cloudRides) => {
 (function () {
   var ACTIVE = ["accepted", "arrived", "in_progress"];
   var g0 = getRides;
+  window.genieAllRides = g0; // كل الرحلات (من غير فلتر النهارده) لسجل رحلاتي
   function rideMs(r) {
     if (r && r.createdAtMs) return Number(r.createdAtMs);
     var m = r && String(r.id || "").match(/(\d{10,})/);
@@ -2891,6 +3078,9 @@ function attachAddressAutoMap() {
   function hide() { dd.style.display = "none"; dd.innerHTML = ""; current = []; }
 
   function place(type, lat, lng, label) {
+    var pt = { lat: lat, lng: lng };
+    if (type === "pickup") currentPickupCoords = pt; else currentDropoffCoords = pt;
+    if (typeof updateRouteAndFare === "function") updateRouteAndFare();
     var m = (typeof map !== "undefined" && map) ? map : window.map;
     if (!m || typeof L === "undefined") return;
     var ll = [lat, lng];
@@ -3103,8 +3293,15 @@ attachAddressAutoMap();
     if (pc && !TM.pickupM) TM.pickupM = L.marker([pc.lat, pc.lng], { icon: emoji("📍") }).addTo(map).bindPopup("نقطة الانطلاق (الراكب)");
     if (dc && !TM.dropM) TM.dropM = L.marker([dc.lat, dc.lng], { icon: emoji("🏁") }).addTo(map).bindPopup("نقطة الوصول");
     if (drv) {
-      if (TM.drvM) TM.drvM.setLatLng([drv.lat, drv.lng]);
-      else TM.drvM = L.marker([drv.lat, drv.lng], { icon: emoji("🚗") }).addTo(map).bindPopup(isDriver ? "انت هنا" : "الكابتن");
+      // [تعديل] الأيقونة حسب نوع المركبة (موتوسيكل / عربية / نقل)
+      var vch = window.genieVehicleEmoji(isDriver ? ((currentUser && currentUser.vehicleType) || act.vehicleType) : ((act.driverInfo && act.driverInfo.vehicleType) || act.vehicleType));
+      if (TM.drvM) {
+        TM.drvM.setLatLng([drv.lat, drv.lng]);
+        if (TM.vch !== vch) { TM.drvM.setIcon(emoji(vch)); TM.vch = vch; }
+      } else {
+        TM.drvM = L.marker([drv.lat, drv.lng], { icon: emoji(vch) }).addTo(map).bindPopup(isDriver ? "انت هنا" : "الكابتن");
+        TM.vch = vch;
+      }
     }
     var phase = act.status === "in_progress" ? "trip" : "pickup";
     var target = phase === "trip" ? dc : pc;
@@ -3191,6 +3388,11 @@ attachAddressAutoMap();
 (function () {
   var DATA = {"d": {"GENIE - منصة المشاوير وعروض الأسعار": "GENIE - Rides & Price Offers", "أدخل الرقم القومي (14 رقم)": "Enter national ID (14 digits)", "إرسال الطلب": "Send request", "إنشاء حساب جديد": "Create new account", "إنشاء حساب": "Create account", "اختاري الخدمة المطلوبة": "Choose the service you need", "اختاري الفئة المطلوبة:": "Choose the category:", "اختاري نوع الخدمة عشان يفتحلك القسم المناسب على طول.": "Choose a service type to open the right section.", "اختر كلمة مرور": "Choose a password", "ادخل باليوزر والباسورد عشان تبدأ": "Sign in with your username and password to start", "استلمي الطلب الجديد وهيظهر للعميل اسمك ورقمك.": "Take the new order — the customer will see your name and number.", "اسم المستخدم (User)": "Username", "اطلب رحلة جديدة": "Request a new ride", "اعمل حساب جديد": "Create a new account", "اقبل العرض المناسب أو ارفضه": "Accept the offer that suits you or reject it", "اقبل سعر الراكب أو ابعت عرض سعر مختلف": "Accept the rider's price or send a different offer", "اكتبي طلبك وعنوانك ورقمك وهنتواصل معاكي ونوصلهولك.": "Write your order, address and phone number and we'll contact you and deliver it.", "الاسم الأول": "First name", "الاسم الثاني وباقي الاسم": "Middle and last name", "البريد الإلكتروني": "Email", "الحالة: متاح": "Status: Available", "الحالة: غير متاح": "Status: Unavailable", "الرحلات المتاحة في منطقتك": "Rides available in your area", "الرقم القومي للكابتن": "Captain's national ID", "السعر المقترح (جنيه)": "Proposed fare (EGP)", "الطلبات المسجلة": "Registered orders", "العنوان": "Address", "اللون": "Color", "المستخدم": "User", "المنطقة، الشارع، وأقرب علامة مميزة": "Area, street and nearest landmark", "بنحدد موقعك...": "Locating you...", "تحديد نقطة الانطلاق": "Set pickup point", "تحديد نقطة الوصول": "Set drop-off point", "تسجيل الدخول": "Sign in", "تسجيل خروج": "Log out", "تفاصيل الطلب": "Order details", "حدد مكانك ووجهتك واكتب السعر اللي يناسبك": "Set your location and destination and enter a fare that suits you", "دخول": "Sign in", "دليفري": "Delivery", "راكب (يطلب رحلة ويعرض سعر)": "Rider (requests rides and offers a price)", "رحلاتي وعروض الكباتن": "My rides & captain offers", "رقم الهاتف (واتساب)": "Phone number (WhatsApp)", "رقم الهاتف": "Phone number", "سجل بياناتك واختار دورك (راكب أو كابتن)": "Enter your details and choose your role (rider or captain)", "سجل دخول": "Sign in", "شحن بضائع": "Cargo shipping", "طلبات الدليفري": "Delivery orders", "عربية نقل": "Truck", "عربية": "Car", "عندك حساب بالفعل؟": "Already have an account?", "قسم الطلبات والتوصيل": "Orders & delivery", "كابتن (يستقبل طلبات ويعرض سعر)": "Captain (receives requests and offers a price)", "كلمة المرور (Password)": "Password", "مثال: 01xxxxxxxxx": "e.g. 01xxxxxxxxx", "مثال: 45": "e.g. 45", "مثال: أبيض": "e.g. White", "مثال: أكل، أدوية، أو مستلزمات...": "e.g. food, medicine or supplies...", "مثال: الجامعة": "e.g. The university", "مثال: حمادة أحمد متولي": "e.g. John Smith", "مثال: رحمة": "e.g. Sara", "مثال: شارع الجمهورية": "e.g. El-Gomhoreya Street", "مثال: هيونداي أكسنت 2019": "e.g. Hyundai Accent 2019", "مشوارك و طلبك في ثواني مع GENIE": "Your ride and your order in seconds with GENIE", "معندكش حساب؟": "Don't have an account?", "مندوب توصيل (يستقبل طلبات الدليفري)": "Delivery agent (receives delivery orders)", "مندوب توصيل": "Delivery agent", "موتوسيكل": "Motorcycle", "موديل المركبة": "Vehicle model", "موقعك على الخريطة": "Your location on the map", "نشر طلب الرحلة": "Post ride request", "نقطة الانطلاق (الراكب)": "Pickup point (rider)", "نقطة الانطلاق:": "Pickup point:", "نقطة الانطلاق": "Pickup point", "نقطة الوصول:": "Drop-off point:", "نقطة الوصول": "Drop-off point", "نوع الحساب": "Account type", "نوع المركبة": "Vehicle type", "← رجوع للخدمات": "← Back to services", "رحلة": "Ride", "راكب": "Rider", "دور": "Role", "اتصال بالكابتن": "Call captain", "افتح مكان الراكب في الخرائط": "Open rider's location in Maps", "مشاركة الرحلة": "Share trip", "قبول السعر": "Accept price", "غير متوفر": "Not available", "يعرض:": "offers:", "جديد": "New", "🆘 طوارئ 122": "🆘 Emergency 122", "اسم العميل:": "Customer name:", "هاتف العميل:": "Customer phone:", "هاتف المندوب:": "Agent phone:", "السعر المقترح منك:": "Your proposed fare:", "السعر المتفق عليه:": "Agreed fare:", "السعر المقترح": "Suggested fare", "السعر:": "Fare:", "رجوع للقائمة": "Back to list", "🚗 العودة للرحلة الجارية": "🚗 Back to current trip", "طلب #": "Order #", "سبب الإلغاء (اختياري):": "Cancellation reason (optional):", "سبب الإلغاء:": "Cancellation reason:", "ابدئي المحادثة مع الكابتن/الراكب...": "Start the conversation with the captain/rider...", "اقترح سعر آخر...": "Suggest another price...", "اكتبي رسالتك...": "Type your message...", "التفاصيل:": "Details:", "العربية:": "Vehicle:", "المندوب:": "Agent:", "العنوان (من):": "From:", "الوجهة (إلى):": "To:", "العنوان:": "Address:", "الشات المباشر:": "Live chat:", "الكابتن:": "Captain:", "بيانات الراكب": "Rider details", "تقييمك:": "Your rating:", "الاسم:": "Name:", "الهاتف:": "Phone:", "اتسجّل دخول بحساب تاني في نفس المتصفح": "You are signed in with another account in this browser", "طلباتي": "My orders", "العروض:": "Offers:", "طلبات جديدة": "New orders", "تم إرسال عرضك": "Your offer was sent", "بانتظار رد الراكب.": "waiting for the rider's reply.", "لا توجد رحلات متاحة حالياً.": "No rides available right now.", "لا توجد طلبات جديدة حاليًا.": "No new orders right now.", "لا توجد طلبات مسجلة حتى الآن.": "No orders registered yet.", "لسه ماستلمتيش طلبات.": "You haven't taken any orders yet.", "مفيش رحلات لسه. اطلب أول رحلة من الفورم اللي جنبك.": "No rides yet. Request your first ride using the form.", "لا توجد عروض حتى الآن.": "No offers yet.", "رقم الهاتف غير متوفر": "Phone number not available", "مرفوض": "Rejected", "مقبول ✓": "Accepted ✓", "إرسال عرض": "Send offer", "إرسال": "Send", "إلغاء الرحلة": "Cancel ride", "إلغاء الطلب": "Cancel order", "استلام الطلب": "Take order", "رفض": "Reject", "قبول": "Accept", "وصلت للراكب": "I've arrived", "إنهاء الرحلة": "End trip", "تم التوصيل ✓": "Delivered ✓", "تم التوصيل": "Delivered", "بدأنا الرحلة": "Start trip", "إلغاء": "Cancel", "موقع الكابتن:": "Captain's location:", "إغلاق": "Close", "إلى": "to", "الرحلة دي تابعة لحساب تاني. سجلي خروج وادخلي بحسابك.": "This ride belongs to another account. Log out and sign in with yours.", "البريد الإلكتروني أو كلمة المرور غير صحيحة.": "Email or password is incorrect.", "البريد الإلكتروني مسجل بالفعل.": "This email is already registered.", "الرحلة جارية الآن": "Trip in progress", "الرقم القومي يجب أن يتكون من 14 رقماً.": "The national ID must be 14 digits.", "السعر لازم يكون بين": "The fare must be between", "جنيه للمسافة دي (المقترح": "EGP for this distance (suggested", "العرض لازم يكون بين": "The offer must be between", "الطلب ده اتاخد من مندوب تاني.": "This order was taken by another agent.", "الكابتن قريب جدًا منك (أقل من دقيقة)": "The captain is very close (under a minute)", "الكابتن وصل إلى نقطة الانطلاق.": "The captain has arrived at the pickup point.", "الكابتن وصل عند نقطة الانطلاق": "Captain has arrived at the pickup point", "الكابتن على بُعد": "The captain is", "هيوصلك خلال": "and will reach you in", "الوقت": "Time", "المسافة": "Distance", "اليوزر أو الباسورد غلط، أو الحساب مش موجود": "Wrong username or password, or the account doesn't exist", "انت هنا": "You are here", "بانتظار تحديث موقع الكابتن لحظيًا...": "Waiting for the captain's live location...", "بانتظار عروض الكباتن": "Waiting for captain offers", "بعتّ عرض على الرحلة دي بالفعل.": "You already sent an offer on this ride.", "بيانات المركبة غير مسجلة": "Vehicle details not registered", "تحديث الرحلة": "Ride update", "تحديث طلبك": "Order update", "تعذر إنشاء الحساب.": "Could not create the account.", "تعذر تسجيل الدخول، تأكدي من البيانات والاتصال.": "Could not sign in. Check your details and connection.", "تم إلغاء الرحلة ✕": "Ride cancelled ✕", "تم إنشاء الحساب بنجاح! تقدري تسجلي دخول دلوقتي.": "Account created! You can sign in now.", "تم إنهاء الرحلة بنجاح ✓": "Ride completed successfully ✓", "تم استلام الطلب — جاري التواصل معك": "Order received — we'll contact you", "تم الاتفاق — بانتظار تحرك الكابتن": "Agreed — waiting for the captain to move", "تم التأكيد وجاري التوصيل": "Confirmed and on the way", "تم تحديد موقعك. الدبابيس الأخرى هي أماكن انطلاق الرحلات.": "Your location is set. Other pins are ride pickup points.", "تم حظر المحاولات مؤقتاً لكثرة المحاولات الخاطئة، جربي بعد قليل.": "Too many failed attempts. Please try again shortly.", "جاري إنشاء الحساب...": "Creating account...", "جاري البحث...": "Searching...", "جاري التحقق من البيانات...": "Verifying details...", "جلسة الدخول منتهية، سجلي خروج وادخلي تاني.": "Session expired. Log out and sign in again.", "حدث خطأ أثناء إنشاء الحساب.": "An error occurred while creating the account.", "سبب الإلغاء": "Cancellation reason", "رحلتي مع GENIE من": "My GENIE ride from", "صيغة البريد الإلكتروني غير صحيحة.": "The email format is invalid.", "ضيف": "Guest", "طلب توصيل جديد": "New delivery order", "طلب رحلة جديد": "New ride request", "عرض جديد على رحلتك": "New offer on your ride", "وصلك عرض سعر جديد": "You received a new price offer", "قيّمي الراكب": "Rate the rider", "قيّمي الكابتن": "Rate the captain", "كلمة المرور ضعيفة، استخدمي 6 أحرف أو أكثر.": "Password is weak. Use 6 characters or more.", "كلمة المرور لازم تكون 6 أحرف أو أكثر.": "Password must be 6 characters or more.", "لا توجد نتائج مطابقة داخل سوهاج": "No matching results in Sohag", "مفيش نتائج — اكتب جزء تاني من الاسم أو حدد من الخريطة": "No results — try another part of the name or pick on the map", "محافظة سوهاج": "Sohag Governorate", "سوهاج": "Sohag", "مش قادرين نحدد موقعك. فعّلي خدمة الموقع (Location) وإذن المتصفح وجربي تاني.": "We can't find your location. Enable Location and browser permission, then try again.", "مع الكابتن": "with captain", "ملغي ✕": "Cancelled ✕", "من فضلك أدخلي اسم المستخدم.": "Please enter a username.", "من فضلك أدخلي الاسم الأول وباقي الاسم.": "Please enter your first and last name.", "من فضلك أدخلي البريد الإلكتروني المسجل به الحساب.": "Please enter the email registered with the account.", "من فضلك أدخلي البريد الإلكتروني وكلمة المرور.": "Please enter your email and password.", "من فضلك أدخلي الرقم القومي للكابتن.": "Please enter the captain's national ID.", "من فضلك أدخلي بريد إلكتروني صحيح (مثال: name@gmail.com).": "Please enter a valid email (e.g. name@gmail.com).", "من فضلك أدخلي رقم الهاتف.": "Please enter your phone number.", "من فضلك أدخلي موديل ولون المركبة.": "Please enter the vehicle model and color.", "نظام التسجيل غير جاهز حالياً، أعد تحميل الصفحة.": "Sign-up isn't ready yet. Reload the page.", "على بُعد": "away", "الكابتن": "Captain", "كابتن": "Captain", "المسموح": "allowed", "لا يوجد": "None", "تعذر قراءة الرحلات من Firestore": "Could not read rides from Firestore", "تعذر قراءة الطلبات من Firestore": "Could not read orders from Firestore", "تعذر مزامنة الرحلة مع السحابة:": "Could not sync the ride:", "تعذر مزامنة الطلب:": "Could not sync the order:", "تعذر تحديث موقعك:": "Could not update your location:", "حصل خطأ في الصفحة:": "A page error occurred:", "الاتصال بـ Firebase بطيء أو محجوب. اتأكدي من الإنترنت وافتحي الصفحة من Live Server وجربي تاني.": "The connection to Firebase is slow or blocked. Check your internet and try again.", "بالفعل": "already", "جنيهات": "EGP", "جنيه": "EGP"}, "r": [["(\\d+(?:\\.\\d+)?)\\s*كم", "$1 km"], ["(\\d+)\\s*دقيقة", "$1 min"], ["~(\\d+)\\s*دقيقة", "~$1 min"], ["(\\d+)\\s+ج(?=[\\s)\\.,،•<]|$)", "$1 EGP"], ["\\s+و\\s+", " and "]], "pre": [["الكابتن على بُعد\\s*([\\d.]+)\\s*كم", "The captain is $1 km away"], ["هيوصلك خلال\\s*~?(\\d+)\\s*دقيقة", "and will reach you in ~$1 min"], ["على بُعد\\s*([\\d.]+)\\s*كم", "$1 km away"], ["المسافة\\s*~([\\d.]+)\\s*كم\\s*•\\s*الوقت\\s*~(\\d+)\\s*دقيقة\\s*•\\s*السعر المقترح\\s*(\\d+)\\s*ج\\s*\\(المسموح\\s*(\\d+)\\s*-\\s*(\\d+)\\)", "Distance ~$1 km • Time ~$2 min • Suggested fare $3 EGP (allowed $4 - $5)"]]};
   var DICT = DATA.d;
+  // [تعديل] ترجمات إضافية: القائمة الجانبية + شاشة الموافقة + رسائل جديدة
+  var EXTRA = {"لم يتم إدخال عنوان البريد الإلكتروني": "No email address entered", "الطلبات": "Orders", "الرسائل": "Messages", "الدفع": "Payment", "الخصومات": "Discounts", "الإعدادات": "Settings", "مساعدة": "Help", "السلامة": "Safety", "ميزات أخرى": "More features", "دعوة الأصدقاء": "Invite friends", "القيادة مع GENIE": "Drive with GENIE", "سجل رحلاتي": "My trips history", "مفيش رحلات لسه.": "No trips yet.", "الراكب": "Rider", "المركبة": "Vehicle", "مندوب": "Delivery agent", "الاسم": "Name", "اسم المستخدم": "Username", "البريد": "Email", "الهاتف": "Phone", "مفتوحة": "Open", "متفق عليها": "Agreed", "الكابتن وصل": "Captain arrived", "جارية": "In progress", "مكتملة": "Completed", "ملغية": "Cancelled", "الشات بيفتح جوه صفحة الرحلة الجارية:": "The chat opens inside the current trip page:", "مفيش محادثات دلوقتي. الشات بيشتغل أول ما الرحلة تتفق.": "No conversations right now. Chat starts as soon as a trip is agreed.", "الدفع حاليًا": "Payment is currently", "كاش": "cash", "للكابتن في آخر الرحلة بالسعر المتفق عليه.": "to the captain at the end of the trip at the agreed price.", "مفيش خصومات متاحة حاليًا. هتظهر هنا أول ما تتفعل.": "No discounts available right now. They will appear here once activated.", "لو عندك مشكلة في رحلة أو حساب، تواصلي مع إدارة GENIE. وللحالات الطارئة استخدمي زرار 🆘 طوارئ جوه الرحلة.": "If you have a problem with a trip or your account, contact GENIE support. For emergencies use the 🆘 Emergency button inside the trip.", "النجدة": "Police", "الإسعاف": "Ambulance", "المطافي": "Fire department", "شاركي تفاصيل الرحلة مع حد تثقي فيه من زرار \"مشاركة الرحلة\" جوه الرحلة.": "Share the trip details with someone you trust using the \"Share trip\" button inside the trip.", "انسخي الرابط وابعتيه لأصحابك:": "Copy the link and send it to your friends:", "عايزة تشتغلي كابتن أو مندوب توصيل؟ اعملي حساب جديد بنوع \"كابتن\" أو \"مندوب\"، وبعد ما الإدارة توافق على بياناتك تبدأي تستقبلي الطلبات.": "Want to work as a captain or delivery agent? Create a new account of type \"Captain\" or \"Delivery agent\", and once the admin approves your details you can start receiving requests.", "تم رفض طلب انضمامك": "Your join request was rejected", "حسابك بانتظار موافقة الإدارة": "Your account is awaiting admin approval", "للأسف الإدارة رفضت الطلب. لو شايفة إن في غلط تواصلي مع الإدارة.": "Unfortunately the admin rejected the request. If you think this is a mistake, contact the admin.", "هنراجع بياناتك وبعد الموافقة تقدري تستقبلي الطلبات. الصفحة بتتحدث لوحدها.": "We will review your details, and after approval you can receive requests. This page refreshes by itself.", "تحديث الحالة": "Refresh status", "الحالة لسه:": "Status is still:", "قيد المراجعة": "under review", "كمّلي بيانات حسابك": "Complete your account details", "محتاجين شوية بيانات ناقصة في حسابك القديم (مش لازم تعملي حساب جديد).": "We need a few missing details on your old account (no need to create a new one).", "حفظ": "Save", "اكتبي رقم هاتف صحيح.": "Enter a valid phone number.", "اكتبي موديل ولون المركبة.": "Enter the vehicle model and color.", "تعذر الحفظ:": "Could not save:", "لازم تسجلي دخول الأول.": "You need to log in first.", "Firebase بيحفظ حساب واحد بس لكل متصفح، فالصفحة دي بقت بتشتغل بحساب غير اللي ظاهر عليها، وعشان كده العروض والرحلات بتترفض.": "Firebase keeps only one account per browser, so this page is now running under a different account than the one shown, which is why offers and trips get rejected.", "لتجربة راكب وكابتن ومندوب مع بعض: استخدمي": "To test a rider, a captain and a delivery agent together, use", "متصفح لكل حساب": "one browser per account", "(مثلًا Chrome وFirefox) أو جهاز لكل حساب، ومتسجليش دخول بحسابين في نفس المتصفح.": "(e.g. Chrome and Firefox) or one device per account, and do not log in with two accounts in the same browser.", "إعادة تحميل الصفحة": "Reload page", "لم يتم العثور على بيانات الحساب في قاعدة البيانات.": "Account data was not found in the database.", "تم إنشاء الحساب! حسابك بانتظار موافقة الإدارة، تقدري تسجلي دخول وتتابعي حالة الطلب.": "Account created! Your account is awaiting admin approval; you can log in and follow the request status.", "تعذر تحميل رسائل الشات من Firestore (": "Could not load chat messages from Firestore (", "تحقق من Rules الرسائل": "check the messages rules", "تحقق من الصلاحيات أو الاتصال": "check permissions or connection", "اتفتح حساب تاني في نفس المتصفح فالجلسة اتبدلت. افتحي الراكب والكابتن من متصفحين أو جهازين مختلفين": "Another account was opened in the same browser so the session changed. Open the rider and the captain in different browsers or devices", "(أو واحد منهم في نافذة خاصة Incognito)": "(or one of them in a private Incognito window)", "، وسجلي دخول تاني.": ", and log in again.", "وسجلي دخول تاني.": "and log in again.", "موقع الكابتن محدّث": "Captain location updated", "المسافة التقريبية": "Approx. distance", "مثال: name@example.com": "e.g. name@example.com", "مثال: rahma_rider": "e.g. rahma_rider", "القائمة": "Menu", "الرحلة دي لفئة مركبة تانية غير مركبتك.": "This trip is for a different vehicle type than yours.", "صور للطلب (اختياري)": "Photos for the order (optional)", "ممكن ترفعي لحد 3 صور (روشتة، منتج، عنوان...) وهتوصل للمندوب اللي هيوصّل طلبك.": "You can upload up to 3 photos (prescription, product, address...) and they will reach the delivery agent who will deliver your order.", "صور الطلب:": "Order photos:", "هنستخدم أول 3 صور بس.": "We will only use the first 3 photos.", "تعذر تجهيز الصور. جربي صور أصغر أو ابعتي الطلب من غير صور.": "Could not process the photos. Try smaller photos or send the order without photos."};
+  Object.keys(EXTRA).forEach(function (k) { DICT[k] = EXTRA[k]; });
+  DATA.pre = DATA.pre.concat([["الطلب فيه\\s*(\\d+)\\s*صور\\s*\\(هتظهر بعد ما تستلمي الطلب\\)", "The order has $1 photo(s) (shown after you claim it)"], ["إجمالي:\\s*(\\d+)\\s*رحلة\\s*•\\s*مكتملة:\\s*(\\d+)", "Total: $1 trips • Completed: $2"], ["تعذر إنشاء الحساب\\s*\\(([^)]*)\\)\\.", "Could not create the account ($1)."]]);
+  DATA.r = DATA.r.concat([["(\\d+)\\s*متر", "$1 m"]]);
   var keys = Object.keys(DICT).sort(function (a, b) { return b.length - a.length; });
   var re = new RegExp(keys.map(function (k) { return k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|"), "g");
   var pre = DATA.pre.map(function (r) { return [new RegExp(r[0], "g"), r[1]]; });
@@ -3293,12 +3495,94 @@ attachAddressAutoMap();
 })();
 </script>
 
+<script>
+/* ===== [GENIE+] نسيت كلمة المرور + تجهيز أوراق الكابتن ===== */
+(function () {
+  var fp = document.getElementById("forgotPwd");
+  if (fp) fp.addEventListener("click", async function () {
+    var email = (document.getElementById("loginUsername").value || "").trim();
+    var msg = document.getElementById("loginMsg");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showMessage(msg, "اكتبي بريدك الإلكتروني فوق الأول وبعدين اضغطي نسيت كلمة المرور.", "error"); return; }
+    if (typeof window.genieResetPassword !== "function") { showMessage(msg, "النظام لسه بيجهز، جربي بعد ثواني.", "error"); return; }
+    var r = await window.genieResetPassword(email);
+    showMessage(msg, r.message, r.ok ? "success" : "error");
+  });
+  function compress(file, maxSide, quality) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onerror = function () { reject(new Error("read")); };
+      fr.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("img")); };
+        img.onload = function () {
+          var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, maxSide / Math.max(w, h));
+          w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+          var c = document.createElement("canvas"); c.width = w; c.height = h;
+          var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL("image/jpeg", quality));
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  window.genieReadDriverPapers = async function () {
+    var defs = [["regLicensePhoto", "license", "رخصة القيادة"], ["regVehicleLicensePhoto", "vehicleLicense", "رخصة المركبة"], ["regVehiclePhoto", "vehiclePhoto", "صورة المركبة"]];
+    var files = defs.map(function (d) {
+      var inp = document.getElementById(d[0]);
+      var f = inp && inp.files && inp.files[0];
+      if (!f || !/^image\//.test(f.type)) throw new Error("من فضلك ارفعي " + d[2] + " (صورة).");
+      return f;
+    });
+    var tries = [[1000, 0.7], [800, 0.6], [640, 0.5], [480, 0.45]];
+    for (var t = 0; t < tries.length; t++) {
+      var out = {}, total = 0;
+      for (var i = 0; i < defs.length; i++) { var d = await compress(files[i], tries[t][0], tries[t][1]); out[defs[i][1]] = d; total += d.length; }
+      if (total <= 850000) return out;
+    }
+    throw new Error("حجم الصور كبير. جربي صور أصغر.");
+  };
+})();
+</script>
+<script>
+/* ===== [GENIE+] سياسة الخصوصية (جوه الصفحة بدل ملف منفصل) ===== */
+window.genieShowPrivacy = function () {
+  if (document.getElementById("geniePrivacy")) return;
+  var o = document.createElement("div");
+  o.id = "geniePrivacy";
+  o.style.cssText = "position:fixed;inset:0;z-index:100002;background:#f5f3fa;overflow-y:auto;direction:rtl;padding:16px;font:15px/1.9 system-ui,'Segoe UI',Tahoma,sans-serif;color:#222;";
+  o.innerHTML = '<div style="max-width:760px;margin:0 auto;background:#fff;border-radius:16px;padding:22px;box-shadow:0 8px 24px rgba(45,20,80,.08);">' +
+    '<h2 style="color:#2b124c;margin:0 0 6px;">سياسة الخصوصية</h2>' +
+    '<p>آخر تحديث: ديسمبر 2026. بتوضح السياسة دي إزاي GENIE بتجمع بياناتك وبتستخدمها وبتحميها.</p>' +
+    '<h3 style="color:#4a148c;">البيانات اللي بنجمعها</h3><ul>' +
+    '<li>بيانات الحساب: الاسم، البريد الإلكتروني، رقم الهاتف، اسم المستخدم.</li>' +
+    '<li>للكباتن: الرقم القومي، بيانات المركبة، وصور رخصة القيادة ورخصة المركبة وصورة المركبة.</li>' +
+    '<li>بيانات الرحلات: نقطة الانطلاق والوصول، السعر، الحالة، التقييمات، ورسائل الشات.</li>' +
+    '<li>الموقع الجغرافي أثناء استخدام التطبيق (للكابتن: لحظيًا أثناء الرحلة) لعرض الموقع وحساب المسافة.</li>' +
+    '<li>طلبات التوصيل: التفاصيل والعنوان والهاتف والصور المرفوعة.</li>' +
+    '<li>رمز الإشعارات على جهازك لو وافقتي على الإشعارات.</li></ul>' +
+    '<h3 style="color:#4a148c;">إزاي بنستخدمها</h3><p>لتشغيل الخدمة: ربط الراكب بالكابتن، عرض الأسعار، التتبع، الشات، التوصيل، مراجعة طلبات الانضمام، وإرسال الإشعارات.</p>' +
+    '<h3 style="color:#4a148c;">مين يشوف بياناتك</h3><ul>' +
+    '<li>الكابتن المتفق معاك يشوف اسمك ورقمك ونقطة الانطلاق والوجهة بعد الاتفاق.</li>' +
+    '<li>الكباتن المعتمدين يشوفوا الرحلات المفتوحة (الأماكن والسعر) قبل الاتفاق.</li>' +
+    '<li>المندوب اللي يستلم طلب التوصيل يشوف بياناته وصوره.</li>' +
+    '<li>أوراق الكابتن والرقم القومي بتظهر للإدارة فقط.</li>' +
+    '<li>مش بنبيع بياناتك لأي طرف.</li></ul>' +
+    '<h3 style="color:#4a148c;">خدمات الأطراف الثالثة</h3><p>بنستخدم Google Firebase (الحسابات وقاعدة البيانات والاستضافة) وخدمات خرائط وتحديد أماكن عامة، وبياناتك بتتعالج عندهم حسب سياساتهم.</p>' +
+    '<h3 style="color:#4a148c;">الاحتفاظ بالبيانات وحذفها</h3><p>بنحتفظ بالبيانات طول ما حسابك شغال، وتقدري تطلبي حذف حسابك وبياناتك في أي وقت بالتواصل معانا.</p>' +
+    '<h3 style="color:#4a148c;">التواصل</h3><p>لأي استفسار أو طلب حذف بيانات: <a href="mailto:support@example.com">support@example.com</a></p>' +
+    '<button type="button" id="geniePrivacyClose" class="btn-primary" style="margin-top:12px;">إغلاق</button></div>';
+  document.body.appendChild(o);
+  document.getElementById("geniePrivacyClose").onclick = function () { o.remove(); };
+};
+</script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
   import {
   getAuth,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  sendPasswordResetEmail,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
  import {
@@ -3367,7 +3651,7 @@ attachAddressAutoMap();
     document.getElementById("genieConflictBtn").onclick = function () { location.reload(); };
   }, 1500);
   // Register account in Firestore
-window.genieRegister = async function ({ username, name, phone, email, password, role = "user", nationalId = "", vehicleType = "", carModel = "", carColor = "" }) {
+window.genieRegister = async function ({ username, name, phone, email, password, role = "user", nationalId = "", vehicleType = "", carModel = "", carColor = "", papers = null }) {
   try {
     const cleanUsername = (username || "").trim();
     const cleanUsernameLower = cleanUsername.toLowerCase();
@@ -3390,6 +3674,8 @@ window.genieRegister = async function ({ username, name, phone, email, password,
       phone: cleanPhone,
       email: cleanEmail,
       role,
+      approved: role !== "driver" && role !== "delivery",
+      approvalStatus: (role === "driver" || role === "delivery") ? "pending" : "approved",
       nationalId: role === "driver" ? cleanNationalId : null,
       vehicleType: role === "driver" ? vehicleType : "",
       carModel: role === "driver" ? (carModel || "").trim() : "",
@@ -3397,6 +3683,17 @@ window.genieRegister = async function ({ username, name, phone, email, password,
       createdAt: new Date().toISOString()
     };
 
+    // أوراق الكابتن (رخصة + صور مركبة) في مستند خاص: صاحب الحساب والأدمن بس
+    if (role === "driver") {
+      try {
+        if (!papers || !papers.license || !papers.vehicleLicense || !papers.vehiclePhoto) throw new Error("no-papers");
+        await setDoc(doc(db, "users", uid, "docs", "papers"), Object.assign({}, papers, { createdAtMs: Date.now() }));
+      } catch (pe) {
+        console.error("papers upload failed:", pe);
+        try { await cred.user.delete(); } catch (de) {}
+        return { ok: false, message: "تعذر رفع أوراق الكابتن، جربي تاني بصور أصغر." };
+      }
+    }
     await setDoc(doc(db, "users", uid), userData);
     localStorage.setItem("genieCurrentUser", JSON.stringify(userData));
     return { ok: true, user: userData };
@@ -3459,6 +3756,50 @@ window.genieRegister = async function ({ username, name, phone, email, password,
   }
 };
   // Fetch latest user profile from Firestore
+  window.genieResetPassword = async function (email) {
+    try {
+      await sendPasswordResetEmail(auth, String(email || "").trim().toLowerCase());
+      return { ok: true, message: "بعتنا لك رابط إعادة تعيين كلمة المرور على بريدك. شوفي الـSpam كمان." };
+    } catch (err) {
+      const code = (err && err.code) || "";
+      if (code === "auth/invalid-email") return { ok: false, message: "صيغة البريد الإلكتروني غير صحيحة." };
+      if (code === "auth/too-many-requests") return { ok: false, message: "محاولات كتير، جربي بعد شوية." };
+      // بنرد برسالة نجاح حتى لو الحساب مش موجود (عشان ما نكشفش مين مسجل)
+      return { ok: true, message: "لو البريد مسجل عندنا هيوصلك رابط إعادة تعيين كلمة المرور." };
+    }
+  };
+
+  // ===== إشعارات FCM (بتشتغل بعد ما تحطي VAPID_KEY وتنشري Cloud Function — اقري الشرح) =====
+  const VAPID_KEY = ""; // Firebase Console > Project settings > Cloud Messaging > Web Push certificates
+  window.genieEnablePush = async function () {
+    try {
+      if (!VAPID_KEY || !auth.currentUser || !("serviceWorker" in navigator) || !("Notification" in window) || Notification.permission !== "granted") return;
+      const m = await import("https://www.gstatic.com/firebasejs/11.0.1/firebase-messaging.js");
+      if (!(await m.isSupported())) return;
+      const reg = await navigator.serviceWorker.register("firebase-messaging-sw.js");
+      const token = await m.getToken(m.getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+      if (token) await updateDoc(doc(db, "users", auth.currentUser.uid), { fcmTokens: arrayUnion(token), fcmUpdatedAt: Date.now() });
+    } catch (e) { console.warn("push setup failed:", e); }
+  };
+
+  // صور الطلب في orders/{id}/media/photos (صاحب الطلب + المندوب اللي استلمه + الأدمن بس)
+  window.genieOrderPhotosCloud = {
+    async save(orderId, photos) {
+      let last = null;
+      for (let i = 0; i < 6; i++) {
+        try {
+          await setDoc(doc(db, "orders", String(orderId), "media", "photos"), { photos: photos, userId: auth.currentUser.uid, createdAtMs: Date.now() });
+          return;
+        } catch (e) { last = e; await new Promise((r) => setTimeout(r, 1500)); } // لحد ما مستند الطلب نفسه يتكتب
+      }
+      throw last;
+    },
+    async load(orderId) {
+      const snap = await getDoc(doc(db, "orders", String(orderId), "media", "photos"));
+      return snap.exists() && Array.isArray(snap.data().photos) ? snap.data().photos : [];
+    }
+  };
+
   window.genieGetUser = async function (userId) {
     if (!userId) return null;
     const snap = await getDoc(doc(db, "users", userId));
@@ -3494,25 +3835,50 @@ window.showFirestoreNotice = function (message) {
   window.genieCloud = {
   subscribeRides(callback) {
     return genieWhenSignedIn(function () {
-    const q = query(collection(db, "rides"), where("createdAtMs", ">=", Date.now() - 30 * 3600 * 1000), orderBy("createdAtMs", "desc"));
-    return onSnapshot(
-      q,
-      (snap) => {
-        const list = snap.docs.map((d) => {
-          const item = { id: d.id, ...d.data() };
-          if (item && "_pendingSync" in item) delete item._pendingSync;
-          pendingRideIds.delete(item.id);
-          lastSyncedRides[item.id] = stableJson(item);
-          return item;
-        });
-        callback(list);
-      },
-      (err) => {
-        window.showFirestoreNotice(
-          "تعذر قراءة الرحلات من Firestore (" + (err && err.code ? err.code : "تحقق من الصلاحيات أو الاتصال") + ")"
-        );
+      let dead = false;
+      const subs = [], parts = {};
+      const uid = auth.currentUser.uid;
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      function emit() {
+        const m = {};
+        Object.keys(parts).forEach((k) => parts[k].forEach((r) => { m[r.id] = r; }));
+        callback(Object.keys(m).map((k) => m[k]).sort((x, y) => (y.createdAtMs || 0) - (x.createdAtMs || 0)));
       }
-    );
+      function listen(key, q) {
+        subs.push(onSnapshot(q, (snap) => {
+          parts[key] = snap.docs.map((d) => {
+            const item = { id: d.id, ...d.data() };
+            if (item && "_pendingSync" in item) delete item._pendingSync;
+            pendingRideIds.delete(item.id);
+            lastSyncedRides[item.id] = stableJson(item);
+            return item;
+          });
+          emit();
+        }, (err) => {
+          window.showFirestoreNotice("تعذر قراءة الرحلات من Firestore (" + (err && err.code ? err.code : "تحقق من الصلاحيات أو الاتصال") + ")");
+        }));
+      }
+      async function myProfile() {
+        try { const s = await getDoc(doc(db, "users", uid)); return s.exists() ? s.data() : null; } catch (e) { return null; }
+      }
+      (async function () {
+        let prof = null;
+        for (let i = 0; i < 20 && !prof && !dead; i++) { prof = await myProfile(); if (!prof) await sleep(500); }
+        if (dead || !prof) return;
+        const ridesCol = collection(db, "rides");
+        // كل دور بيقرا اللي يخصه بس (الـrules بترفض أي استعلام أوسع من كده)
+        if (prof.role === "rider") {
+          listen("mine", query(ridesCol, where("riderId", "==", uid)));
+        } else if (prof.role === "driver") {
+          listen("mine", query(ridesCol, where("driverId", "==", uid)));
+          let approved = prof.approved === true;
+          while (!approved && !dead) { await sleep(6000); const p2 = await myProfile(); approved = !!p2 && p2.approved === true; }
+          if (!dead) listen("open", query(ridesCol, where("status", "==", "open")));
+        } else {
+          callback([]);
+        }
+      })();
+      return function () { dead = true; subs.forEach((u) => { try { u(); } catch (e) {} }); };
     });
   },
 
@@ -3550,19 +3916,43 @@ window.showFirestoreNotice = function (message) {
   },
   subscribeOrders(callback) {
     return genieWhenSignedIn(function () {
-    const q = query(collection(db, "orders"), orderBy("createdAtMs", "desc"));
-   return onSnapshot(
-      q,
-      (snap) => {
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        callback(list);
-      },
-      (err) => {
-        window.showFirestoreNotice(
-          "تعذر قراءة الطلبات من Firestore (" + (err && err.code ? err.code : "تحقق من الصلاحيات أو الاتصال") + ")"
-        );
+      let dead = false;
+      const subs = [], parts = {};
+      const uid = auth.currentUser.uid;
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      function emit() {
+        const m = {};
+        Object.keys(parts).forEach((k) => parts[k].forEach((o) => { m[o.id] = o; }));
+        callback(Object.keys(m).map((k) => m[k]).sort((x, y) => (y.createdAtMs || 0) - (x.createdAtMs || 0)));
       }
-    );
+      function listen(key, q) {
+        subs.push(onSnapshot(q, (snap) => {
+          parts[key] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          emit();
+        }, (err) => {
+          window.showFirestoreNotice("تعذر قراءة الطلبات من Firestore (" + (err && err.code ? err.code : "تحقق من الصلاحيات أو الاتصال") + ")");
+        }));
+      }
+      async function myProfile() {
+        try { const s = await getDoc(doc(db, "users", uid)); return s.exists() ? s.data() : null; } catch (e) { return null; }
+      }
+      (async function () {
+        let prof = null;
+        for (let i = 0; i < 20 && !prof && !dead; i++) { prof = await myProfile(); if (!prof) await sleep(500); }
+        if (dead || !prof) return;
+        const col = collection(db, "orders");
+        if (prof.role === "rider") {
+          listen("mine", query(col, where("userId", "==", uid)));
+        } else if (prof.role === "delivery") {
+          listen("mine", query(col, where("driverId", "==", uid)));
+          let approved = prof.approved === true;
+          while (!approved && !dead) { await sleep(6000); const p2 = await myProfile(); approved = !!p2 && p2.approved === true; }
+          if (!dead) listen("fresh", query(col, where("status", "==", "received")));
+        } else {
+          callback([]);
+        }
+      })();
+      return function () { dead = true; subs.forEach((u) => { try { u(); } catch (e) {} }); };
     });
   },
   async upsertOrder(order) {
@@ -3572,7 +3962,7 @@ window.showFirestoreNotice = function (message) {
       id: orderId,
       createdAtMs: order.createdAtMs || Date.now()
     };
-    await setDoc(doc(db, "orders", orderId), payload);
+    await setDoc(doc(db, "orders", orderId), payload, { merge: true });
     return payload;
   },
   async patchOrder(orderId, patch) {
@@ -3612,6 +4002,166 @@ window.showFirestoreNotice = function (message) {
     await setDoc(doc(db, "rides", String(rideId), "messages", msgId), payload);
   }
 };
+</script>
+
+<!-- ===== [GENIE+] موافقة الأدمن على الكباتن + القائمة الجانبية (زي ديدي) ===== -->
+<style>
+  #genieDrawerBg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99990;display:none}
+  #genieDrawer{position:fixed;top:0;bottom:0;right:0;width:min(86vw,340px);background:#fff;z-index:99991;direction:rtl;overflow-y:auto;transform:translateX(105%);transition:transform .25s ease;box-shadow:-8px 0 30px rgba(0,0,0,.2);font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#1b2430}
+  #genieDrawer.open{transform:translateX(0)}
+  #genieDrawer .gd-head{display:flex;align-items:center;gap:12px;padding:22px 16px 14px}
+  #genieDrawer .gd-av{width:56px;height:56px;border-radius:50%;background:#ffeb00;color:#2b124c;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;flex:none}
+  #genieDrawer .gd-name{font-size:20px;font-weight:800;margin:0}
+  #genieDrawer .gd-sub{font-size:13px;color:#6b7686;margin-top:2px}
+  #genieDrawer .gd-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 10px}
+  #genieDrawer .gd-tile{background:none;border:0;cursor:pointer;padding:12px 4px;text-align:center;font:600 14px inherit;font-family:inherit;color:#1b2430;border-radius:12px}
+  #genieDrawer .gd-tile:hover{background:#f3f5f9}
+  #genieDrawer .gd-tile span{display:block;font-size:26px;margin-bottom:4px}
+  #genieDrawer h4{margin:14px 16px 4px;font-size:18px}
+  #genieDrawer .gd-row{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;padding:14px 16px;font:15px inherit;font-family:inherit;cursor:pointer;text-align:right;color:#1b2430}
+  #genieDrawer .gd-row:hover{background:#f3f5f9}
+  #geniePanel{position:fixed;inset:0;z-index:99992;background:#fff;direction:rtl;overflow-y:auto;display:none;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#1b2430}
+  #geniePanel .gp-top{position:sticky;top:0;background:#fff;border-bottom:1px solid #e3e8ef;padding:14px 16px;display:flex;align-items:center;gap:10px}
+  #geniePanel .gp-top button{border:0;background:#f3f5f9;border-radius:10px;padding:8px 12px;font-size:16px;cursor:pointer}
+  #geniePanel .gp-top h3{margin:0;font-size:18px}
+  #geniePanel .gp-body{padding:14px 16px;max-width:640px;margin:0 auto}
+  #geniePanel .gp-card{border:1px solid #e3e8ef;border-radius:12px;padding:12px;margin-bottom:10px;font-size:14px;line-height:1.8}
+  #geniePanel .gp-tag{display:inline-block;padding:2px 10px;border-radius:10px;font-size:12px;background:#eef1f6}
+  #geniePanel .gp-btn{background:#4a148c;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer;font-family:inherit}
+</style>
+<script>
+(function () {
+  function E(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+
+  /* ---------- 1) بوابة موافقة الأدمن للكابتن/المندوب ---------- */
+  var gateTimer = null;
+  function needsApproval() {
+    return !!currentUser && (currentUser.role === "driver" || currentUser.role === "delivery") && currentUser.approved !== true;
+  }
+  function closeGate() {
+    var g = document.getElementById("genieApprovalGate"); if (g) g.remove();
+    if (gateTimer) { clearInterval(gateTimer); gateTimer = null; }
+  }
+  window.genieApprovalGate = function () {
+    if (!needsApproval()) { closeGate(); return; }
+    var rejected = currentUser.approvalStatus === "rejected";
+    var g = document.getElementById("genieApprovalGate");
+    if (!g) {
+      g = document.createElement("div");
+      g.id = "genieApprovalGate";
+      g.style.cssText = "position:fixed;inset:0;z-index:99998;background:rgba(20,10,40,.94);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;direction:rtl;font:16px/1.9 system-ui;";
+      document.body.appendChild(g);
+    }
+    g.innerHTML = '<div style="max-width:420px"><div style="font-size:48px">' + (rejected ? "⛔" : "⏳") + '</div>' +
+      '<h2 style="color:#ffeb00;margin:6px 0 10px">' + (rejected ? "تم رفض طلب انضمامك" : "حسابك بانتظار موافقة الإدارة") + '</h2>' +
+      '<p>' + (rejected ? "للأسف الإدارة رفضت الطلب. لو شايفة إن في غلط تواصلي مع الإدارة." : "هنراجع بياناتك وبعد الموافقة تقدري تستقبلي الطلبات. الصفحة بتتحدث لوحدها.") + '</p>' +
+      '<div id="genieGateMsg" style="min-height:22px;color:#ffeb00;font-size:14px"></div>' +
+      '<button id="genieGateRefresh" style="margin:6px;padding:10px 22px;border:0;border-radius:10px;background:#ffeb00;color:#2b124c;font-weight:700;font-size:15px;cursor:pointer">تحديث الحالة</button>' +
+      '<button id="genieGateLogout" style="margin:6px;padding:10px 22px;border:0;border-radius:10px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;font-size:15px;cursor:pointer">تسجيل خروج</button></div>';
+    document.getElementById("genieGateLogout").onclick = function () { closeGate(); var b = document.getElementById("logoutBtn"); if (b) b.click(); };
+    document.getElementById("genieGateRefresh").onclick = refreshGate;
+    if (!gateTimer) gateTimer = setInterval(refreshGate, 8000);
+  };
+  async function refreshGate() {
+    if (typeof window.genieRefreshProfile !== "function" || !currentUser) return;
+    var fresh = await window.genieRefreshProfile();
+    if (fresh && fresh.role) {
+      currentUser = Object.assign({}, currentUser, fresh);
+      try { localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser)); } catch (e) {}
+      if (currentUser.approved === true) { closeGate(); try { renderApp(); } catch (e) {} return; }
+      window.genieApprovalGate();
+      var m = document.getElementById("genieGateMsg"); if (m) m.textContent = "الحالة لسه: " + (currentUser.approvalStatus === "rejected" ? "مرفوض" : "قيد المراجعة");
+    }
+  }
+  var lo = document.getElementById("logoutBtn");
+  if (lo) lo.addEventListener("click", closeGate);
+
+  /* ---------- 2) القائمة الجانبية (اسمي + سجل رحلاتي + باقي الخدمات) ---------- */
+  var ST = { open: "مفتوحة", accepted: "متفق عليها", arrived: "الكابتن وصل", in_progress: "جارية", completed: "مكتملة", cancelled: "ملغية" };
+  var drawer = document.createElement("div"); drawer.id = "genieDrawer";
+  var bg = document.createElement("div"); bg.id = "genieDrawerBg";
+  var panel = document.createElement("div"); panel.id = "geniePanel";
+  document.body.appendChild(bg); document.body.appendChild(drawer); document.body.appendChild(panel);
+
+  function closeDrawer() { drawer.classList.remove("open"); bg.style.display = "none"; }
+  function openPanel(title, html) {
+    panel.innerHTML = '<div class="gp-top"><button type="button" id="gpBack">→</button><h3>' + E(title) + '</h3></div><div class="gp-body">' + html + '</div>';
+    panel.style.display = "block";
+    document.getElementById("gpBack").onclick = function () { panel.style.display = "none"; };
+  }
+  function roleLabel() { return currentUser.role === "driver" ? "كابتن" : currentUser.role === "delivery" ? "مندوب توصيل" : "راكب"; }
+  function myHistory() {
+    var all = (typeof window.genieAllRides === "function" ? window.genieAllRides() : (typeof getRides === "function" ? getRides() : [])) || [];
+    var mine = all.filter(function (r) { return currentUser.role === "driver" ? isMineAsDriver(r) : isMineAsRider(r); });
+    mine.sort(function (a, b) { return (b.createdAtMs || 0) - (a.createdAtMs || 0); });
+    return mine;
+  }
+  function rideCards(list) {
+    if (!list.length) return '<p style="color:#6b7686">مفيش رحلات لسه.</p>';
+    return list.map(function (r) {
+      var when = r.createdAtMs ? new Date(r.createdAtMs).toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "ar-EG", { dateStyle: "medium", timeStyle: "short" }) : "";
+      var fare = r.agreedFare || r.proposedFare || "";
+      var other = currentUser.role === "driver" ? ("الراكب: " + E(r.riderUsername || "—")) : ("الكابتن: " + E(r.driverUsername || "—"));
+      return '<div class="gp-card"><div style="display:flex;justify-content:space-between;gap:8px"><strong>' + E(when) + '</strong><span class="gp-tag">' + E(ST[r.status] || r.status) + '</span></div>' +
+        '<div>' + E(r.pickup) + ' ← ' + E(r.dropoff) + '</div><div style="color:#6b7686">' + other + (fare ? ' • ' + E(fare) + ' جنيه' : '') + '</div></div>';
+    }).join("");
+  }
+  function openDrawer() {
+    if (!currentUser) return;
+    var nm = currentUser.name || currentUser.username || "المستخدم";
+    var showTiles = currentUser.role !== "delivery";
+    drawer.innerHTML =
+      '<div class="gd-head"><div class="gd-av">' + E(String(nm).trim().charAt(0).toUpperCase()) + '</div><div><p class="gd-name">' + E(nm) + '</p><div class="gd-sub">' +
+      E(currentUser.email || "لم يتم إدخال عنوان البريد الإلكتروني") + ' • ' + roleLabel() + '</div></div></div>' +
+      '<div class="gd-grid">' +
+      (showTiles ? '<button class="gd-tile" data-a="rides"><span>🧾</span>الطلبات</button>' : '') +
+      '<button class="gd-tile" data-a="msgs"><span>💬</span>الرسائل</button>' +
+      '<button class="gd-tile" data-a="pay"><span>👛</span>الدفع</button>' +
+      '<button class="gd-tile" data-a="disc"><span>🎟️</span>الخصومات</button>' +
+      '<button class="gd-tile" data-a="set"><span>⚙️</span>الإعدادات</button>' +
+      '<button class="gd-tile" data-a="help"><span>🎧</span>مساعدة</button>' +
+      '<button class="gd-tile" data-a="safe"><span>🛡️</span>السلامة</button></div>' +
+      '<h4>ميزات أخرى</h4>' +
+      '<button class="gd-row" data-a="invite"><span>🎁 دعوة الأصدقاء</span><span>‹</span></button>' +
+      '<button class="gd-row" data-a="drive"><span>👤 القيادة مع GENIE</span><span>‹</span></button>';
+    drawer.classList.add("open"); bg.style.display = "block";
+  }
+  drawer.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-a]"); if (!b || !currentUser) return;
+    var a = b.getAttribute("data-a"); closeDrawer();
+    if (a === "rides") {
+      var list = myHistory();
+      var done = list.filter(function (r) { return r.status === "completed"; }).length;
+      openPanel("سجل رحلاتي", '<p style="color:#6b7686">إجمالي: ' + list.length + ' رحلة • مكتملة: ' + done + '</p>' + rideCards(list));
+    } else if (a === "msgs") {
+      var act = myHistory().filter(function (r) { return ["accepted", "arrived", "in_progress"].indexOf(r.status) > -1; });
+      openPanel("الرسائل", act.length ? '<p>الشات بيفتح جوه صفحة الرحلة الجارية:</p>' + rideCards(act) : '<p style="color:#6b7686">مفيش محادثات دلوقتي. الشات بيشتغل أول ما الرحلة تتفق.</p>');
+    } else if (a === "pay") {
+      openPanel("الدفع", '<div class="gp-card">الدفع حاليًا <strong>كاش</strong> للكابتن في آخر الرحلة بالسعر المتفق عليه.</div>');
+    } else if (a === "disc") {
+      openPanel("الخصومات", '<div class="gp-card">مفيش خصومات متاحة حاليًا. هتظهر هنا أول ما تتفعل.</div>');
+    } else if (a === "set") {
+      var rows = [["الاسم", currentUser.name], ["اسم المستخدم", currentUser.username], ["البريد", currentUser.email], ["الهاتف", currentUser.phone], ["نوع الحساب", roleLabel()]];
+      if (currentUser.role === "driver") rows.push(["المركبة", [currentUser.vehicleType, currentUser.carModel, currentUser.carColor].filter(Boolean).join(" • ")]);
+      openPanel("الإعدادات", '<div class="gp-card">' + rows.map(function (r) { return '<div><strong>' + r[0] + ':</strong> ' + E(r[1] || "—") + '</div>'; }).join("") + '</div>' +
+        '<button class="gp-btn" id="gpLogout">تسجيل خروج</button>');
+      document.getElementById("gpLogout").onclick = function () { panel.style.display = "none"; var lb = document.getElementById("logoutBtn"); if (lb) lb.click(); };
+    } else if (a === "help") {
+      openPanel("مساعدة", '<div class="gp-card">لو عندك مشكلة في رحلة أو حساب، تواصلي مع إدارة GENIE. وللحالات الطارئة استخدمي زرار 🆘 طوارئ جوه الرحلة.</div>');
+    } else if (a === "safe") {
+      openPanel("السلامة", '<div class="gp-card"><div>🚓 النجدة: <a href="tel:122">122</a></div><div>🚑 الإسعاف: <a href="tel:123">123</a></div><div>🚒 المطافي: <a href="tel:180">180</a></div></div><div class="gp-card">شاركي تفاصيل الرحلة مع حد تثقي فيه من زرار "مشاركة الرحلة" جوه الرحلة.</div>');
+    } else if (a === "invite") {
+      var txt = "جرّب GENIE لمشاويرك وطلباتك: " + location.href.split("#")[0];
+      if (navigator.share) { navigator.share({ title: "GENIE", text: txt }).catch(function () {}); }
+      else { openPanel("دعوة الأصدقاء", '<div class="gp-card">انسخي الرابط وابعتيه لأصحابك:<br><input readonly style="width:100%;padding:8px;margin-top:6px" value="' + E(location.href.split("#")[0]) + '" onclick="this.select()"></div>'); }
+    } else if (a === "drive") {
+      openPanel("القيادة مع GENIE", '<div class="gp-card">عايزة تشتغلي كابتن أو مندوب توصيل؟ اعملي حساب جديد بنوع "كابتن" أو "مندوب"، وبعد ما الإدارة توافق على بياناتك تبدأي تستقبلي الطلبات.</div>');
+    }
+  });
+  bg.addEventListener("click", closeDrawer);
+  var mb = document.getElementById("genieMenuBtn");
+  if (mb) mb.addEventListener("click", openDrawer);
+})();
 </script>
 </body>
 </html>
